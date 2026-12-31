@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="CPF1 PADs" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <title>CPF1 PADs — خريطة حقول النفط التفاعلية</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --panel-light: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --oil: #f59e0b;
+      --wi: #06b6d4;
+      --cpf: #ef4444;
+      --ws: #22c55e;
+      --wibs: #eab308;
+      --border: rgba(148,163,184,0.2);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif; }
+    body { background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+    header {
+      background: rgba(15,23,42,0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      z-index: 1000;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    .brand h1 { font-size: 15px; font-weight: 700; color: var(--text); }
+    .brand span { font-size: 11px; color: var(--muted); display: block; }
+    .header-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      background: var(--panel);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn-primary { background: var(--accent); color: #0f172a; border-color: var(--accent); font-weight: 700; }
+    .btn-success { background: #10b981; color: #052e16; border-color: #10b981; font-weight: 700; }
+    .btn-danger { background: #ef4444; color: #fff; border-color: #ef4444; font-weight: 700; }
+    .btn-warning { background: #f59e0b; color: #0f172a; border-color: #f59e0b; font-weight: 700; }
+    .stats-bar { display: flex; gap: 6px; flex-wrap: wrap; }
+    .stat-pill {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 11px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .main { flex: 1; display: flex; position: relative; overflow: hidden; }
+    #sidebar {
+      width: 340px;
+      background: var(--panel);
+      border-left: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      z-index: 900;
+      transition: transform 0.25s ease;
+    }
+    .search-box { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    .search-box input {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+    .filters { display: flex; gap: 5px; padding: 8px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+    .filter-btn {
+      padding: 4px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      font-size: 11px;
+      cursor: pointer;
+    }
+    .filter-btn.active { background: var(--accent); color: #0f172a; font-weight: 700; border-color: var(--accent); }
+    .pad-list { flex: 1; overflow-y: auto; padding: 8px; }
+    .pad-item {
+      padding: 9px 11px;
+      border-radius: 10px;
+      margin-bottom: 6px;
+      background: rgba(15,23,42,0.55);
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      transition: 0.15s;
+    }
+    .pad-item:hover, .pad-item.active { border-color: var(--accent); background: rgba(56,189,248,0.12); }
+    .pad-name { font-weight: 700; font-size: 13px; }
+    .pad-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .badges { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+    .badge { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; }
+    .badge-oil { background: rgba(245,158,11,0.2); color: #fbbf24; border: 1px solid rgba(245,158,11,0.4); }
+    .badge-wi { background: rgba(6,182,212,0.2); color: #22d3ee; border: 1px solid rgba(6,182,212,0.4); }
+    .badge-custom { background: rgba(16,185,129,0.2); color: #34d399; border: 1px solid rgba(16,185,129,0.4); }
+    #map { flex: 1; height: 100%; }
+    .install-btn { display: none; }
+    .toggle-sidebar-btn { display: none; }
+
+    /* Route Banner */
+    #routeBanner {
+      display: none;
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 850;
+      background: rgba(15,23,42,0.95);
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      min-width: 260px;
+      max-width: 92%;
+      text-align: center;
+    }
+    #routeBanner .r-title { font-size: 13px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+    #routeBanner .r-info { font-size: 12px; color: var(--text); margin-bottom: 6px; }
+    #routeBanner .r-actions { display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+
+    /* Floating Draw Path Toolbar */
+    #drawBanner {
+      display: none;
+      position: absolute;
+      top: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 860;
+      background: rgba(15,23,42,0.96);
+      border: 1px solid #f59e0b;
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      text-align: center;
+    }
+    #drawBanner p { font-size: 12px; margin-bottom: 6px; color: #fde68a; }
+
+    /* Layer controls */
+    .layer-toggle {
+      position: absolute;
+      bottom: 20px;
+      left: 14px;
+      z-index: 800;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .layer-btn {
+      background: rgba(15,23,42,0.92);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .layer-btn.active { border-color: var(--accent); color: var(--accent); font-weight: 700; }
+
+    /* Popups */
+    .well-table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+    .well-table th, .well-table td { padding: 5px 6px; border-bottom: 1px solid #e2e8f0; text-align: right; }
+    .well-table th { background: #f1f5f9; color: #0f172a; }
+    .popup-wrap { min-width: 245px; max-height: 310px; overflow-y: auto; direction: rtl; font-family: system-ui, sans-serif; color: #0f172a; }
+    .popup-title { font-size: 15px; font-weight: 800; margin-bottom: 3px; color: #0f172a; }
+    .popup-meta { font-size: 11px; color: #475569; margin-bottom: 6px; }
+    .tag-oil { background: #fef3c7; color: #b45309; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 11px; }
+    .tag-wi { background: #cffafe; color: #0e7490; padding: 2px 6px; border-radius: 4px; font-weight: 700; font-size: 11px; }
+    .popup-btns { display: flex; gap: 5px; flex-wrap: wrap; margin: 6px 0; }
+    .p-btn {
+      padding: 5px 8px;
+      border-radius: 6px;
+      border: none;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      color: #fff;
+    }
+    .p-btn-route { background: #0284c7; }
+    .p-btn-well { background: #059669; }
+    .p-btn-gmap { background: #475569; text-decoration: none; display: inline-flex; align-items: center; }
+
+    /* Modals */
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(2,6,23,0.75);
+      z-index: 2000;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 400px;
+      padding: 18px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+    }
+    .modal h2 { font-size: 16px; margin-bottom: 12px; color: var(--accent); }
+    .form-group { margin-bottom: 10px; }
+    .form-group label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .form-group input, .form-group select {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+    }
+    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      bottom: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15,23,42,0.95);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      z-index: 3000;
+      display: none;
+    }
+
+
+    /* Old-style marker labels */
+    .pad-marker-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transform: translate(-50%, -100%);
+      pointer-events: auto;
+    }
+    .pad-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      border: 2.5px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.65);
+    }
+    .pad-dot.cpf {
+      width: 22px;
+      height: 22px;
+      border-width: 3px;
+    }
+    .pad-dot.ws {
+      width: 18px;
+      height: 18px;
+    }
+    .pad-label {
+      margin-top: 3px;
+      background: rgba(15, 23, 42, 0.88);
+      color: #f8fafc;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 5px;
+      white-space: nowrap;
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+      line-height: 1.3;
+    }
+    .pad-label.cpf {
+      background: #dc2626;
+      border-color: #fecaca;
+      font-size: 11px;
+    }
+    .pad-label.ws {
+      background: #16a34a;
+      border-color: #bbf7d0;
+    }
+    .pad-label.custom {
+      background: #059669;
+      border-color: #a7f3d0;
+    }
+    .leaflet-div-icon.custom-pad-icon {
+      background: transparent;
+      border: none;
+    }
+
+    @media (max-width: 768px) {
+      .toggle-sidebar-btn { display: inline-flex; }
+      .stats-bar { display: none; }
+      #sidebar {
+        position: absolute;
+        top: 0; right: 0; bottom: 0;
+        width: 86%;
+        max-width: 320px;
+        transform: translateX(100%);
+      }
+      #sidebar.open { transform: translateX(0); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <button class="btn toggle-sidebar-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
+      <img src="./icon.svg" alt="CPF1" />
+      <div>
+        <h1>CPF1 PADs — خريطة الحقول النفطية</h1>
+        <span id="subStats">57 موقع · 29 مسار · 237 بئر</span>
+      </div>
+    </div>
+    <div class="stats-bar">
+      <div class="stat-pill"><span class="dot" style="background:var(--oil)"></span> Oil: <b id="s-oil">188</b></div>
+      <div class="stat-pill"><span class="dot" style="background:var(--wi)"></span> WI: <b id="s-wi">49</b></div>
+    </div>
+    <div class="header-actions">
+      <button class="btn btn-primary" onclick="locateUser()">📍 موقعي</button>
+      <button class="btn btn-success" onclick="openAddPadModal()">➕ إضافة باد</button>
+      <button class="btn btn-warning" onclick="startDrawPath()">〰 إنشاء طريق</button>
+      <button id="installBtn" class="btn btn-primary install-btn">⬇ تثبيت</button>
+    </div>
+  </header>
+
+  <div class="main">
+    <aside id="sidebar">
+      <div class="search-box">
+        <input id="searchInput" type="text" placeholder="ابحث عن PAD أو بئر (مثال: PAD041 أو HF001)..." />
+      </div>
+      <div class="filters">
+        <button class="filter-btn active" data-filter="ALL">الكل</button>
+        <button class="filter-btn" data-filter="Oil">Oil</button>
+        <button class="filter-btn" data-filter="WI">WI</button>
+        <button class="filter-btn" data-filter="CUSTOM">مضافة</button>
+      </div>
+      <div id="padList" class="pad-list"></div>
+    </aside>
+
+    <div id="map"></div>
+
+    <!-- Route Info Banner -->
+    <div id="routeBanner">
+      <div class="r-title" id="routeTitle">مسار التوجيه</div>
+      <div class="r-info" id="routeInfo">جاري حساب المسار...</div>
+      <div class="r-actions">
+        <a id="gmapExternalLink" class="btn btn-primary" target="_blank" rel="noopener">↗ فتح في خرائط Google</a>
+        <button class="btn" onclick="createPathFromCurrentRoute()">💾 حفظ كطريق</button>
+        <button class="btn btn-danger" onclick="clearRoute()">✕ إغلاق</button>
+      </div>
+    </div>
+
+    <!-- Draw Path Banner -->
+    <div id="drawBanner">
+      <p>اضغط على الخريطة لإضافة نقاط الطريق الجديد (تم إضافة <b id="drawCount">0</b> نقطة)</p>
+      <div style="display:flex; gap:6px; justify-content:center; flex-wrap:wrap;">
+        <button class="btn btn-success" onclick="saveDrawnPath()">💾 حفظ الطريق</button>
+        <button class="btn" onclick="undoDrawPoint()">↩ تراجع</button>
+        <button class="btn btn-danger" onclick="cancelDrawPath()">✕ إلغاء</button>
+      </div>
+    </div>
+
+    <div class="layer-toggle">
+      <button id="btnSat" class="layer-btn active" onclick="setLayer('sat')">🛰 قمر صناعي</button>
+      <button id="btnStreet" class="layer-btn" onclick="setLayer('street')">🗺 خريطة</button>
+      <button id="btnPaths" class="layer-btn active" onclick="togglePaths()">〰 المسارات</button>
+    </div>
+  </div>
+
+  <!-- Add PAD Modal -->
+  <div id="addPadModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>➕ إضافة PAD / موقع جديد</h2>
+      <div class="form-group">
+        <label>اسم الموقع (مثال: PAD999)</label>
+        <input id="newPadName" type="text" placeholder="PAD..." />
+      </div>
+      <div class="form-group">
+        <label>النوع</label>
+        <select id="newPadType">
+          <option value="PAD">PAD</option>
+          <option value="WS">WS</option>
+          <option value="WIBS">WIBS</option>
+          <option value="HF">HF</option>
+          <option value="CPF">CPF</option>
+        </select>
+      </div>
+      <div class="row-2">
+        <div class="form-group">
+          <label>خط العرض (Lat)</label>
+          <input id="newPadLat" type="number" step="any" />
+        </div>
+        <div class="form-group">
+          <label>خط الطول (Lon)</label>
+          <input id="newPadLon" type="number" step="any" />
+        </div>
+      </div>
+      <button class="btn" style="width:100%; justify-content:center; margin-bottom:6px;" onclick="pickCoordsOnMap()">🗺 اختيار الإحداثيات بالنقر على الخريطة</button>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('addPadModal')">إلغاء</button>
+        <button class="btn btn-success" onclick="saveNewPad()">حفظ الموقع</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Well (Tree) Modal -->
+  <div id="addWellModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>🌳 إضافة شجرة (بئر) جديدة إلى <span id="targetPadLabel"></span></h2>
+      <div class="form-group">
+        <label>اسم البئر / الشجرة (مثال: HF041-M099H1)</label>
+        <input id="newWellName" type="text" placeholder="HF..." />
+      </div>
+      <div class="form-group">
+        <label>نوع البئر</label>
+        <select id="newWellCat">
+          <option value="Oil">Oil (نفط)</option>
+          <option value="WI">WI (حقن ماء)</option>
+        </select>
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('addWellModal')">إلغاء</button>
+        <button class="btn btn-success" onclick="saveNewWell()">إضافة الشجرة</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const APP_DATA = {"placemarks": [{"name": "WIBS-2", "lat": 31.67680285210677, "lon": 47.47746647616577, "alt": 7.36, "wells": [], "oil_count": 0, "wi_count": 0, "type": "WIBS"}, {"name": "WIBS-3", "lat": 31.68871198003875, "lon": 47.45080962157808, "alt": 7.99, "wells": [], "oil_count": 0, "wi_count": 0, "type": "WIBS"}, {"name": "PAD01", "lat": 31.68969236056697, "lon": 47.43178115719593, "alt": 7.83, "wells": [{"name": "HF001-N001ST", "cat": "Oil"}, {"name": "HF001-M267", "cat": "Oil"}, {"name": "HF001-M276", "cat": "Oil"}, {"name": "HF001-N002H", "cat": "WI"}], "oil_count": 3, "wi_count": 1, "type": "PAD"}, {"name": "PAD002", "lat": 31.67405468120916, "lon": 47.46038541090398, "alt": 6.59, "wells": [{"name": "HF002-M002H2", "cat": "Oil"}, {"name": "HF002-M346", "cat": "Oil"}, {"name": "HF002-N004", "cat": "Oil"}, {"name": "HF002-M001H", "cat": "Oil"}, {"name": "HF002-M325", "cat": "WI"}], "oil_count": 4, "wi_count": 1, "type": "PAD"}, {"name": "HF02", "lat": 31.6700465537189, "lon": 47.43730217568579, "alt": 7.68, "wells": [{"name": "HF-02", "cat": "Oil"}], "oil_count": 1, "wi_count": 0, "type": "HF"}, {"name": "PAD003", "lat": 31.69156501124297, "lon": 47.45516804202503, "alt": 7.5, "wells": [{"name": "HF003-S001H(T)", "cat": "Oil"}, {"name": "HF003-N005", "cat": "Oil"}, {"name": "HF003-M279", "cat": "WI"}, {"name": "HF003-N006ST", "cat": "WI"}], "oil_count": 2, "wi_count": 2, "type": "PAD"}, {"name": "PAD004", "lat": 31.69804242995453, "lon": 47.46897335487423, "alt": 6.26, "wells": [{"name": "HF004-M002H", "cat": "Oil"}, {"name": "HF004-M004H", "cat": "Oil"}, {"name": "HF004-M004D1", "cat": "Oil"}, {"name": "HF004-M272", "cat": "WI"}], "oil_count": 3, "wi_count": 1, "type": "PAD"}, {"name": "PAD005", "lat": 31.67814256094304, "lon": 47.45398437648451, "alt": 7.39, "wells": [{"name": "HF005-M316", "cat": "Oil"}, {"name": "HF005-M324", "cat": "Oil"}, {"name": "HF005-M307", "cat": "Oil"}, {"name": "HF005-M005D1", "cat": "Oil"}, {"name": "HF005-JK005D1", "cat": "Oil"}, {"name": "HF005-S005H1", "cat": "Oil"}], "oil_count": 6, "wi_count": 0, "type": "PAD"}, {"name": "PAD006", "lat": 31.68991532152573, "lon": 47.44189745280072, "alt": 8.14, "wells": [{"name": "HF006-M268", "cat": "Oil"}, {"name": "HF006-JK006", "cat": "Oil"}, {"name": "HF006-M006H1", "cat": "Oil"}, {"name": "HF006-N006D1", "cat": "Oil"}, {"name": "HF006-M006D1", "cat": "WI"}], "oil_count": 4, "wi_count": 1, "type": "PAD"}, {"name": "PAD007", "lat": 31.67035719945654, "lon": 47.46565674045848, "alt": 8.28, "wells": [{"name": "HF007-S007H", "cat": "Oil"}, {"name": "HF007-N007", "cat": "Oil"}, {"name": "HF007-JK007", "cat": "Oil"}, {"name": "HF007-M007H1", "cat": "Oil"}, {"name": "HF007-M007D1", "cat": "WI"}], "oil_count": 4, "wi_count": 1, "type": "PAD"}, {"name": "PAD008", "lat": 31.67473291014557, "lon": 47.47239252933149, "alt": 7.41, "wells": [{"name": "HF008-N008", "cat": "Oil"}, {"name": "HF008-M008H", "cat": "Oil"}, {"name": "HF008-JK008", "cat": "Oil"}, {"name": "HF008-JK008D1", "cat": "Oil"}, {"name": "HF008-M008H2", "cat": "Oil"}, {"name": "HF008-JK008D2", "cat": "Oil"}], "oil_count": 6, "wi_count": 0, "type": "PAD"}, {"name": "HF08", "lat": 31.69312882601244, "lon": 47.4585904054641, "alt": 7.56, "wells": [{"name": "HF-8", "cat": "WI"}], "oil_count": 0, "wi_count": 1, "type": "HF"}, {"name": "PAD009", "lat": 31.67828069909595, "lon": 47.47859196841709, "alt": 7.36, "wells": [{"name": "HF009-M009H", "cat": "Oil"}, {"name": "HF009-JK009", "cat": "Oil"}, {"name": "HF009-M009D1", "cat": "Oil"}, {"name": "HF009-JK009D1", "cat": "Oil"}, {"name": "HF009-M009D2", "cat": "WI"}], "oil_count": 4, "wi_count": 1, "type": "PAD"}, {"name": "PAD010", "lat": 31.68288537718404, "lon": 47.48448846345913, "alt": 6.79, "wells": [{"name": "HF010-M010D1", "cat": "Oil"}, {"name": "HF010-N010", "cat": "WI"}], "oil_count": 1, "wi_count": 1, "type": "PAD"}, {"name": "PAD011", "lat": 31.68067772656511, "lon": 47.44626875282717, "alt": 5.98, "wells": [{"name": "HF011-M306", "cat": "Oil"}, {"name": "HF011-M011D2", "cat": "Oil"}, {"name": "HF011-JK011D1", "cat": "Oil"}, {"name": "HF011-M011D1", "cat": "WI"}, {"name": "HF011-N003", "cat": "WI"}], "oil_count": 3, "wi_count": 2, "type": "PAD"}, {"name": "PAD021", "lat": 31.68167691998658, "lon": 47.40163699946967, "alt": 8.82, "wells": [{"name": "HF021-M021D1", "cat": "Oil"}, {"name": "HF021-S021H1", "cat": "Oil"}, {"name": "HF021-S021H2", "cat": "Oil"}, {"name": "HF021-N021", "cat": "WI"}], "oil_count": 3, "wi_count": 1, "type": "PAD"}, {"name": "PAD023", "lat": 31.68608327934043, "lon": 47.41713873158982, "alt": 5.56, "wells": [{"name": "HF023-M023D2", "cat": "Oil"}, {"name": "HF023-M023H1", "cat": "Oil"}, {"name": "HF023-M023H2", "cat": "Oil"}, {"name": "HF023-M023D1", "cat": "WI"}, {"name": "HF023-M023D3", "cat": "WI"}], "oil_count": 3, "wi_count": 2, "type": "PAD"}, {"name": "PAD024", "lat": 31.65099623368606, "lon": 47.38221915146819, "alt": 7.83, "wells": [{"name": "HF024-M024", "cat": "Oil"}], "oil_count": 1, "wi_count": 0, "type": "PAD"}, {"name": "PAD026", "lat": 31.68188931588158, "lon": 47.45812328955648, "alt": 7.2, "wells": [{"name": "HF026-M026H", "cat": "Oil"}, {"name": "HF026-M026H2", "cat": "Oil"}, {"name": "HF026-N026D1", "cat": "Oil"}, {"name": "HF026-JK026", "cat": "Oil"}, {"name": "HF026-M026D3", "cat": "Oil"}, {"name": "HF026-M026D2", "cat": "Oil"}, {"name": "HF026-M026D1", "cat": "Oil"}, {"name": "HF026-M026H3", "cat": "Oil"}], "oil_count": 8, "wi_count": 0, "type": "PAD"}, {"name": "PAD027", "lat": 31.68321682090839, "lon": 47.46611897621656, "alt": 6.54, "wells": [{"name": "HF027-M027H", "cat": "Oil"}, {"name": "HF027-N027D1", "cat": "Oil"}, {"name": "HF027-M027D1", "cat": "Oil"}, {"name": "HF027-JK027", "cat": "Oil"}, {"name": "HF027-JK027D1", "cat": "Oil"}, {"name": "HF027-JK027D2", "cat": "Oil"}], "oil_count": 6, "wi_count": 0, "type": "PAD"}, {"name": "PAD041", "lat": 31.67005983405782, "lon": 47.4570414695978, "alt": 7.16, "wells": [{"name": "HF041-JK041D1", "cat": "Oil"}, {"name": "HF041-JK041D2", "cat": "Oil"}, {"name": "HF041-M041H1", "cat": "Oil"}, {"name": "HF041-JK041", "cat": "Oil"}, {"name": "HF041-S041H1", "cat": "Oil"}, {"name": "HF041-N041D2", "cat": "Oil"}, {"name": "HF041-M041D2", "cat": "Oil"}, {"name": "HF041-M041D3", "cat": "Oil"}, {"name": "HF041-WS041", "cat": "WI"}, {"name": "HF041-M041D1", "cat": "WI"}, {"name": "HF041-K041D1", "cat": "WI"}, {"name": "HF041-N041D1", "cat": "WI"}], "oil_count": 8, "wi_count": 4, "type": "PAD"}, {"name": "PAD044", "lat": 31.69633758574036, "lon": 47.47188553013197, "alt": -0.0, "wells": [{"name": "HF0044-S0044H1", "cat": "Oil"}, {"name": "HF0044-WS0044", "cat": "WI"}], "oil_count": 1, "wi_count": 1, "type": "PAD"}, {"name": "PAD061", "lat": 31.64121267975918, "lon": 47.45374867149754, "alt": 8.49, "wells": [{"name": "HF061-M061D1", "cat": "Oil"}, {"name": "HF061-M061H1", "cat": "Oil"}, {"name": "HF061-M061H2", "cat": "Oil"}], "oil_count": 3, "wi_count": 0, "type": "PAD"}, {"name": "PAD0095", "lat": 31.67403212095518, "lon": 47.47573404722431, "alt": 7.32, "wells": [{"name": "HF0095-N0095D1", "cat": "Oil"}, {"name": "HF0095-M0095D1", "cat": "Oil"}, {"name": "HF0095-S0095H1", "cat": "Oil"}, {"name": "HF0095-M0095H1", "cat": "Oil"}, {"name": "HF0095-M0095D3", "cat": "Oil"}, {"name": "HF0095-WS0095", "cat": "WI"}, {"name": "HF0095-M0095D2", "cat": "WI"}], "oil_count": 5, "wi_count": 2, "type": "PAD"}, {"name": "PAD107", "lat": 31.69012106970504, "lon": 47.45183660218698, "alt": 8.15, "wells": [{"name": "HF107-K107H", "cat": "Oil"}, {"name": "HF107-N107D", "cat": "Oil"}, {"name": "HF107-M107D1", "cat": "Oil"}, {"name": "HF107-JK107D1", "cat": "Oil"}], "oil_count": 4, "wi_count": 0, "type": "PAD"}, {"name": "PAD0107", "lat": 31.68305195522543, "lon": 47.48123095096819, "alt": 8.9, "wells": [{"name": "HF0107-M0107", "cat": "Oil"}, {"name": "HF0107-M0107D2", "cat": "Oil"}, {"name": "HF0107-M0107D3", "cat": "Oil"}, {"name": "HF0107-M0107D4", "cat": "Oil"}, {"name": "HF0107-WS0107", "cat": "WI"}, {"name": "HF0107-M0107D1", "cat": "WI"}], "oil_count": 4, "wi_count": 2, "type": "PAD"}, {"name": "PAD109", "lat": 31.69130908027787, "lon": 47.47071906855477, "alt": 7.99, "wells": [{"name": "HF109-N109", "cat": "Oil"}, {"name": "HF109-M109H1", "cat": "Oil"}, {"name": "HF109-JK109", "cat": "Oil"}, {"name": "HF109-JK109D1", "cat": "Oil"}, {"name": "HF109-M109D1", "cat": "Oil"}, {"name": "HF109-M109D2", "cat": "Oil"}], "oil_count": 6, "wi_count": 0, "type": "PAD"}, {"name": "PAD111", "lat": 31.69335174214292, "lon": 47.48293129382299, "alt": 6.79, "wells": [{"name": "HF111-M111H1", "cat": "Oil"}, {"name": "HF111-M111H2", "cat": "Oil"}, {"name": "HF111-M111D2", "cat": "Oil"}, {"name": "HF111-M111H3", "cat": "Oil"}, {"name": "HF111-M111D1", "cat": "WI"}], "oil_count": 4, "wi_count": 1, "type": "PAD"}, {"name": "PAD0118", "lat": 31.68501508911742, "lon": 47.44580289251672, "alt": 8.64, "wells": [{"name": "HF0118-N0118D1", "cat": "Oil"}, {"name": "HF0118-M0118D2", "cat": "Oil"}, {"name": "HF0118-JK0118D1", "cat": "Oil"}, {"name": "HF0118-M0118D1", "cat": "Oil"}, {"name": "HF0118-K0118D1", "cat": "WI"}], "oil_count": 4, "wi_count": 1, "type": "PAD"}, {"name": "PAD119", "lat": 31.69611126966301, "lon": 47.44283827536115, "alt": 7.99, "wells": [{"name": "HF119-M119H", "cat": "Oil"}, {"name": "HF119-M119D1", "cat": "Oil"}, {"name": "HF119-N119D1", "cat": "Oil"}, {"name": "HF119-M119D2", "cat": "Oil"}, {"name": "HF119-JK119D1", "cat": "Oil"}], "oil_count": 5, "wi_count": 0, "type": "PAD"}, {"name": "PAD0121", "lat": 31.69767448291914, "lon": 47.45965709102851, "alt": 6.26, "wells": [{"name": "HF121-M121ML", "cat": "Oil"}, {"name": "HF121-M121D2", "cat": "Oil"}, {"name": "HF121-M121D1", "cat": "Oil"}, {"name": "HF121-JK121D1", "cat": "Oil"}, {"name": "HF121-WS121", "cat": "WI"}], "oil_count": 4, "wi_count": 1, "type": "PAD"}, {"name": "PAD0224", "lat": 31.68026769880325, "lon": 47.41687939256019, "alt": 7.99, "wells": [{"name": "HF0224-K0224H1", "cat": "Oil"}, {"name": "HF0224-K0224H2", "cat": "Oil"}, {"name": "HF0224-S0224H1", "cat": "Oil"}, {"name": "HF0224-M0224D2", "cat": "Oil"}, {"name": "HF0224-H0224H1", "cat": "Oil"}, {"name": "HF0224-WS0224", "cat": "WI"}], "oil_count": 5, "wi_count": 1, "type": "PAD"}, {"name": "PAD0237", "lat": 31.68317440416763, "lon": 47.41997546051694, "alt": 9.07, "wells": [{"name": "HF0237-H0237H1", "cat": "Oil"}, {"name": "HF0237-K0237H1", "cat": "Oil"}, {"name": "HF0237-M0237D1", "cat": "Oil"}, {"name": "HF0237-Y0237", "cat": "Oil"}], "oil_count": 4, "wi_count": 0, "type": "PAD"}, {"name": "PAD0240", "lat": 31.68229754341336, "lon": 47.42998506148045, "alt": 7.27, "wells": [{"name": "HF0240-M0240D1", "cat": "Oil"}, {"name": "HF0240-K0240H1", "cat": "Oil"}, {"name": "HF0240-M0240D4", "cat": "Oil"}, {"name": "HF0240-S0240H1", "cat": "Oil"}, {"name": "HF0240-S0240H2", "cat": "Oil"}, {"name": "HF0240-M0240D2", "cat": "WI"}, {"name": "HF0240-M0240D3", "cat": "WI"}], "oil_count": 5, "wi_count": 2, "type": "PAD"}, {"name": "PAD0251", "lat": 31.68651450738474, "lon": 47.44106428554573, "alt": 8.64, "wells": [{"name": "HF0251-M0251D2", "cat": "Oil"}, {"name": "HF0251-WS0251", "cat": "WI"}, {"name": "HF0251-M0251D1", "cat": "WI"}], "oil_count": 1, "wi_count": 2, "type": "PAD"}, {"name": "PAD0268", "lat": 31.68518691598648, "lon": 47.45683235071577, "alt": 6.11, "wells": [{"name": "HF0268-M0268D1", "cat": "Oil"}, {"name": "HF0268-S0268H1", "cat": "Oil"}, {"name": "HF0268-M0268H1", "cat": "Oil"}, {"name": "HF0268-S0268H2", "cat": "Oil"}, {"name": "HF0268-WS0268", "cat": "WI"}, {"name": "HF0268-M0268H2", "cat": "WI"}], "oil_count": 4, "wi_count": 2, "type": "PAD"}, {"name": "274", "lat": 31.68157516081768, "lon": 47.4692849002208, "alt": 5.89, "wells": [{"name": "HF0274-JK0274D1", "cat": "Oil"}, {"name": "HF0274-M0274D2", "cat": "Oil"}], "oil_count": 2, "wi_count": 0, "type": "PAD"}, {"name": "PAD0287", "lat": 31.68318713403194, "lon": 47.47339853448581, "alt": 7.24, "wells": [{"name": "HF0287-M0287D1", "cat": "Oil"}, {"name": "HF0287-M0287H1", "cat": "Oil"}, {"name": "HF0287-S0287H1", "cat": "Oil"}, {"name": "HF0287-N0287D1", "cat": "Oil"}, {"name": "HF0287-M0287D2", "cat": "Oil"}, {"name": "HF0287-WS0287", "cat": "WI"}], "oil_count": 5, "wi_count": 1, "type": "PAD"}, {"name": "PAD0390", "lat": 31.66831822657154, "lon": 47.43665131748266, "alt": 7.69, "wells": [{"name": "HF0390-K0390H1", "cat": "Oil"}, {"name": "HF0390-S0390H1", "cat": "Oil"}, {"name": "HF0390-H0390H1", "cat": "Oil"}, {"name": "HF0390-Y0390", "cat": "Oil"}], "oil_count": 4, "wi_count": 0, "type": "PAD"}, {"name": "PAD0397", "lat": 31.66838151134076, "lon": 47.43309581137719, "alt": 7.99, "wells": [{"name": "HF0397-M0397D2", "cat": "Oil"}, {"name": "HF0397-M0397D3", "cat": "Oil"}, {"name": "HF0397-M0397D5", "cat": "Oil"}, {"name": "HF0397-K0397H1", "cat": "Oil"}, {"name": "HF0397-H0397H1", "cat": "Oil"}, {"name": "HF0397-M0397D1", "cat": "WI"}, {"name": "HF0397-M0397D4", "cat": "WI"}], "oil_count": 5, "wi_count": 2, "type": "PAD"}, {"name": "PAD0424", "lat": 31.66638477785425, "lon": 47.46670321543757, "alt": 7.02, "wells": [{"name": "HF0424-M0424H1", "cat": "Oil"}, {"name": "HF0424-M0424D1", "cat": "Oil"}, {"name": "HF0424-M0424D2", "cat": "Oil"}, {"name": "HF0424-M0424D3", "cat": "Oil"}, {"name": "HF0424-M0424D4", "cat": "Oil"}], "oil_count": 5, "wi_count": 0, "type": "PAD"}, {"name": "PAD0546", "lat": 31.64984538466216, "lon": 47.44725632397103, "alt": 7.06, "wells": [{"name": "HF0546-H0546H1", "cat": "Oil"}, {"name": "HF0546-K0546H1", "cat": "Oil"}, {"name": "HF0546-K0546H2", "cat": "Oil"}, {"name": "HF0546-K0546H3", "cat": "Oil"}, {"name": "HF0546-S0546H1", "cat": "Oil"}, {"name": "HF0546-S0546H2", "cat": "Oil"}, {"name": "HF0546-K0546H4", "cat": "Oil"}], "oil_count": 7, "wi_count": 0, "type": "PAD"}, {"name": "PAD1013", "lat": 31.6923990180952, "lon": 47.39410578456277, "alt": 9.07, "wells": [{"name": "HF1013-M1013D1", "cat": "Oil"}, {"name": "HF1013-M1013D2", "cat": "Oil"}, {"name": "HF1013-S1013H1", "cat": "Oil"}, {"name": "HF1013-WS1013", "cat": "WI"}, {"name": "HF1013-M1013D3", "cat": "WI"}], "oil_count": 3, "wi_count": 2, "type": "PAD"}, {"name": "PAD1073", "lat": 31.68956106132806, "lon": 47.45806408112065, "alt": 7.37, "wells": [{"name": "HF1073-M1073D1", "cat": "Oil"}, {"name": "HF1073-S1073H1", "cat": "Oil"}], "oil_count": 2, "wi_count": 0, "type": "PAD"}, {"name": "1194", "lat": 31.69618648711841, "lon": 47.44583688633272, "alt": 7.23, "wells": [{"name": "HF1194-M1194D1", "cat": "Oil"}], "oil_count": 1, "wi_count": 0, "type": "PAD"}, {"name": "PAD1196", "lat": 31.69497969322552, "lon": 47.44058267473762, "alt": 7.51, "wells": [{"name": "HF1196-M1196D1", "cat": "Oil"}, {"name": "HF1196-M1196D2", "cat": "Oil"}, {"name": "HF1196-M1196D3", "cat": "Oil"}, {"name": "HF1196-M1196D4", "cat": "Oil"}], "oil_count": 4, "wi_count": 0, "type": "PAD"}, {"name": "PAD6426", "lat": 31.66976991917199, "lon": 47.4155743762936, "alt": 8.4, "wells": [{"name": "HF6426-M6426D1", "cat": "Oil"}, {"name": "HF6426-M6426D2", "cat": "Oil"}, {"name": "HF6426-K6426H1", "cat": "Oil"}, {"name": "HF6426-M6426D3", "cat": "WI"}], "oil_count": 3, "wi_count": 1, "type": "PAD"}, {"name": "PAD6522", "lat": 31.66529757091975, "lon": 47.39674546535333, "alt": 8.44, "wells": [{"name": "HF6522-M6522", "cat": "WI"}], "oil_count": 0, "wi_count": 1, "type": "PAD"}, {"name": "PAD6625", "lat": 31.66273347475706, "lon": 47.41348589633391, "alt": 7.37, "wells": [{"name": "HF6625-S6625H1", "cat": "Oil"}, {"name": "HF6625-S6625H2", "cat": "Oil"}, {"name": "HF6625-K6625D1", "cat": "WI"}], "oil_count": 2, "wi_count": 1, "type": "PAD"}, {"name": "PAD7030", "lat": 31.64488096496823, "lon": 47.44172436434986, "alt": 5.98, "wells": [{"name": "HF7030-S7030H1", "cat": "Oil"}, {"name": "HF7030-S7030H2", "cat": "Oil"}, {"name": "HF7030-K7030D1", "cat": "WI"}], "oil_count": 2, "wi_count": 1, "type": "PAD"}, {"name": "PAD7131", "lat": 31.64350338893067, "lon": 47.44601403175641, "alt": 6.94, "wells": [{"name": "HF7131-M7131D1", "cat": "Oil"}, {"name": "HF7131-M7131D2", "cat": "Oil"}, {"name": "HF7131-M7131D3", "cat": "Oil"}, {"name": "HF7131-H7131D1", "cat": "Oil"}, {"name": "HF7131-WS7131", "cat": "WI"}], "oil_count": 4, "wi_count": 1, "type": "PAD"}, {"name": "PAD7433", "lat": 31.63322153235455, "lon": 47.4579056797491, "alt": 8.49, "wells": [{"name": "HF7433-M7433", "cat": "Oil"}, {"name": "HF7433-S7433H1", "cat": "Oil"}, {"name": "HF7433-S7433H2", "cat": "Oil"}, {"name": "HF7433-H7433H1", "cat": "Oil"}, {"name": "HF7433-K7433D1", "cat": "WI"}, {"name": "HF7433-M7433D1", "cat": "WI"}, {"name": "HF7433-M7433D2", "cat": "WI"}], "oil_count": 4, "wi_count": 3, "type": "PAD"}, {"name": "CPF1", "lat": 31.67708993318682, "lon": 47.43161386005037, "alt": 9.07, "wells": [], "oil_count": 0, "wi_count": 0, "type": "CPF"}, {"name": "WS 1", "lat": 31.656974124657, "lon": 47.39555150722639, "alt": 7.95, "wells": [{"name": "HFWS-1ST", "cat": "Oil"}], "oil_count": 1, "wi_count": 0, "type": "WS"}, {"name": "WS 2", "lat": 31.67727628348829, "lon": 47.35850599634618, "alt": 8.32, "wells": [{"name": "HF-WS-2", "cat": "WI"}], "oil_count": 0, "wi_count": 1, "type": "WS"}, {"name": "new pad", "lat": 31.65038169817413, "lon": 47.41695293177175, "alt": 7.99, "wells": [], "oil_count": 0, "wi_count": 0, "type": "PAD"}, {"name": "PAD-1081", "lat": 31.6943461317055, "lon": 47.46370159982079, "alt": 8.14, "wells": [{"name": "HF1081-S1081H1", "cat": "Oil"}, {"name": "HF1081-M1081D2", "cat": "Oil"}, {"name": "HF1081-M1081D3", "cat": "Oil"}, {"name": "HF1081-M1081D1", "cat": "WI"}], "oil_count": 3, "wi_count": 1, "type": "PAD"}], "paths": [{"name": "مسار 99", "coords": [[31.66171479100258, 47.40904245141962], [31.66225841677023, 47.41049767726081], [31.66237678399695, 47.4109435430907], [31.66244277004035, 47.4114106154092], [31.66244384399732, 47.41222057453555]]}, {"name": "مسار x1", "coords": [[31.67053152934724, 47.41615343464355], [31.67124410211372, 47.41641875215105], [31.67159457889234, 47.41502387673938], [31.67187384620619, 47.41426184864045], [31.67250120610742, 47.4128776902444], [31.67277210919359, 47.41212383401206], [31.67304320437822, 47.41147390531308], [31.67331496385468, 47.41070141889315], [31.67378217141346, 47.40938919190982], [31.67420751804638, 47.40819688776298], [31.67470913560853, 47.40673584133302], [31.67502270385353, 47.40588959054831], [31.67534359753439, 47.40522067350022], [31.67620986888386, 47.40358645283797], [31.67627220659951, 47.40329832318495], [31.67631991933297, 47.4030056199267], [31.67629495054827, 47.40268901154865], [31.67592916872097, 47.40124611661247], [31.67562213388039, 47.4002972932354], [31.67560823588586, 47.39995311225201]]}, {"name": "مسار 22", "coords": [[31.67559959792154, 47.39998967039456], [31.67575108220307, 47.39689212864783], [31.67580379983729, 47.39590162989327], [31.67595450257784, 47.39490839364908], [31.67608773735265, 47.39370582940056], [31.67635886955056, 47.39180719555893], [31.67656664997129, 47.39017039441954], [31.67675057436495, 47.38903888201001], [31.67682060933227, 47.38852015000523], [31.67693020653734, 47.3872622111192], [31.67698693782347, 47.38710516716344], [31.67720831036915, 47.38668076528069], [31.67744735200887, 47.38633843787779], [31.67754621266287, 47.38617425568892], [31.67936306233457, 47.38463721041295], [31.67944857404158, 47.38450309903628], [31.67949308880054, 47.38436379190385], [31.67950999011146, 47.38416212500437], [31.67952829809609, 47.38237689974497], [31.67955654412507, 47.38133987418942], [31.67958955289361, 47.37748902142756], [31.67963137490863, 47.37713497076519], [31.67978736060941, 47.3767801571509], [31.68014301699651, 47.37624247018957], [31.68074705108465, 47.37548993246102], [31.68134125961351, 47.3746565649862], [31.68167736496295, 47.3742296348417], [31.68201506500216, 47.37385716355885], [31.68233912726761, 47.37333984432166], [31.68277074539265, 47.37268711484066], [31.68317331016996, 47.37201819966636], [31.6835627769067, 47.37132630183635], [31.68401354606591, 47.37048759031049], [31.68453789702079, 47.36957675604523], [31.68489616963266, 47.36891606245432], [31.6850581776442, 47.36848849890451], [31.68516338320186, 47.36824992417292], [31.68522573380277, 47.36761974539346], [31.6853096328014, 47.36680813804957], [31.68548199160341, 47.36540117461546], [31.68569311250148, 47.36414142559098], [31.68622145815112, 47.36252061646089], [31.68642825663618, 47.36157562446393], [31.68651544475075, 47.35988972195559], [31.68658639215011, 47.35874682622768], [31.6860927693012, 47.35880820581023], [31.68523339790149, 47.35906467816083], [31.68432225044034, 47.35923966605029], [31.68326638982207, 47.35939489238406], [31.68248495634118, 47.3594080074964], [31.68210025331774, 47.35943888910338], [31.68143970374081, 47.35948143145905], [31.68084129523125, 47.3595069635862], [31.68011020233154, 47.35948289148261], [31.67950059190936, 47.35942044591239], [31.67920436983562, 47.35930440535723], [31.67888717215611, 47.35915086565911], [31.67826854179373, 47.35867476119076]]}, {"name": "مسار 21", "coords": [[31.68186426603392, 47.48438272493245], [31.68208633063665, 47.48436815174347], [31.6822271055558, 47.48430417280165], [31.68233121202021, 47.4841931117904], [31.68240356094317, 47.48397976446038], [31.68244599911474, 47.48362184187839], [31.6824748036879, 47.48339601451068], [31.68253249753682, 47.4832858168533], [31.68303650846313, 47.48300576649968], [31.68334384528312, 47.48288868523959], [31.68346059699635, 47.48290206623052], [31.68364848636556, 47.48298854770761], [31.6838253702558, 47.48314082461675], [31.6841183999212, 47.48342610288132], [31.68432570439477, 47.48366290845515], [31.68458981028115, 47.48374723405909], [31.68509175764676, 47.48382112603539], [31.68563316061978, 47.48386105737728], [31.68690162447906, 47.48386756852094], [31.68798239772994, 47.48387508058421], [31.68865930442412, 47.48394313831304], [31.68914257254623, 47.48400127887506], [31.68971003399755, 47.48401999240134], [31.69033089361093, 47.48385223155053], [31.69095605099069, 47.48363076761686], [31.69109257047112, 47.48361599699042], [31.6912624772161, 47.4836845641562], [31.69143019192507, 47.48384825719976], [31.69177315694336, 47.48422000758644], [31.69193087093566, 47.48439351979523], [31.69210197187162, 47.48437548409159], [31.69245254752165, 47.48414633821815]]}, {"name": "مسار 20", "coords": [[31.69360133660867, 47.4487343400238], [31.69095328906152, 47.45081310675913], [31.69053678428097, 47.45124772959448], [31.69094221544064, 47.45085155520137], [31.69065005755748, 47.45080515245091], [31.69026822605947, 47.4508477216042], [31.68837878976462, 47.44957278050239], [31.68822052653849, 47.44987564210724]]}, {"name": "مسار 19", "coords": [[31.69328293902391, 47.45471509090662], [31.69307706516544, 47.45462219158746], [31.69277393300086, 47.45458608176325], [31.69245691422043, 47.45487748982769]]}, {"name": "مسار بلا عنوان", "coords": [[31.6762177291632, 47.4144329732533], [31.67727432862203, 47.41547223027404], [31.67860938726647, 47.41656940319434], [31.67909450228695, 47.41686359825827]]}, {"name": "مسار 18", "coords": [[31.69427083234694, 47.45245034215255], [31.69609004475279, 47.4592504726078], [31.69652117147009, 47.45915569063333], [31.69608433384356, 47.45924991476049], [31.69837704932739, 47.46775397719901], [31.69858643886987, 47.46829472020658], [31.6983767211503, 47.46774104238581], [31.69926285727572, 47.46865826266414], [31.69916583709887, 47.46944587931964], [31.69903577935069, 47.47006021030776], [31.69807420423794, 47.47228067594263], [31.69787250208967, 47.47238267458507], [31.69766409651318, 47.47223764346383]]}, {"name": "مسار 17", "coords": [[31.69222080205413, 47.45726911742652], [31.69290945134519, 47.45781032031076]]}, {"name": "مسار 16", "coords": [[31.68004941041779, 47.46252155836036], [31.68024603163709, 47.46316484318834], [31.68114459288611, 47.46482416147997], [31.68199834946621, 47.4655378506198], [31.68114514636995, 47.46482641772143], [31.68223388909365, 47.46694735988103], [31.68238950611881, 47.46709976203229], [31.68497553072358, 47.46834862182876], [31.68386826968578, 47.47176939974044], [31.6849778443092, 47.46833615841145], [31.68786432085491, 47.4697382993313], [31.68862423866431, 47.47022630218225], [31.68889670631382, 47.4702716450299], [31.68924729691091, 47.47026945760139], [31.68979108706106, 47.47028089043245]]}, {"name": "مسار 15", "coords": [[31.6855093258297, 47.46081127110261], [31.68682616639284, 47.45714476269136], [31.68660404935813, 47.45696417821579]]}, {"name": "مسار 14", "coords": [[31.68200119286143, 47.46154929770439], [31.68200905956964, 47.45950966734095]]}, {"name": "مسار 13", "coords": [[31.68708073406594, 47.46027969495623], [31.68768587334707, 47.45872451593454], [31.68787726296442, 47.45856100401438], [31.68873064113143, 47.45865059709861]]}, {"name": "مسار 12", "coords": [[31.69080998575745, 47.44299466947977], [31.69029901055399, 47.44339917468363], [31.68972680602431, 47.44370381069898], [31.68595279535553, 47.4450293341229], [31.68719319382032, 47.44458416215927], [31.68833886110531, 47.44143182997982], [31.68820291026451, 47.44116699310914], [31.68787002117698, 47.44090513997732]]}, {"name": "مسار 11", "coords": [[31.69272807224696, 47.44360945571969], [31.69108861247587, 47.43436859359107]]}, {"name": "مسار 10", "coords": [[31.67953281123025, 47.46265146854455], [31.68118035716115, 47.46222986289694], [31.68237138338304, 47.46124321116127], [31.68256841555744, 47.46118547605645], [31.68360519308567, 47.46144211501483], [31.69157193894842, 47.45876657356594], [31.69427271861836, 47.45244775844581], [31.69275220258625, 47.44363064061085], [31.69041430127982, 47.44284093318603], [31.69280857349125, 47.44363822352189], [31.69572789130289, 47.44184570369124], [31.6948596404617, 47.44238769921632], [31.69507783225292, 47.44157814738709]]}, {"name": "مسار 9", "coords": [[31.67321254741288, 47.46418203361706], [31.67952890490484, 47.46264791219641], [31.67683969874366, 47.45717407221887], [31.67772808588909, 47.45600800879553], [31.67773384259552, 47.45518961249508], [31.67773810184784, 47.45603295890948], [31.68028087920915, 47.45285256131135], [31.68100692030808, 47.4476300728722]]}, {"name": "مسار 8 ترابي", "coords": [[31.69198921557109, 47.41954914205854], [31.69198921557109, 47.41954914205854], [31.69228551873948, 47.42077709647885], [31.69282498718811, 47.42261485486016], [31.69313259559454, 47.4241175493364], [31.69338757391239, 47.42506212650791], [31.69372789816581, 47.42652612019584], [31.69412807799683, 47.42817666161056], [31.69286069363118, 47.42910715464896], [31.69255945266844, 47.42941115996118], [31.69205318464076, 47.42976066076253], [31.69193252592185, 47.43003334904258], [31.69188061591366, 47.43081344027613], [31.69189577703924, 47.43155374872713], [31.69187476179151, 47.43194977489271], [31.69176446881241, 47.43228082059208], [31.69158185585422, 47.43264204230307], [31.69156696784022, 47.43300712291975], [31.69145937970681, 47.43336029343889], [31.69118010876793, 47.43433991289253], [31.69109187299929, 47.43437216820011], [31.69081583733291, 47.43181169106336], [31.69050526356222, 47.43168694672433]]}, {"name": "مسار 7", "coords": [[31.68411023823478, 47.39522971412862], [31.68693828119048, 47.39360609596255], [31.68886557280533, 47.39156271798119], [31.6896734728331, 47.39022104243438], [31.6898908605867, 47.3904567053661], [31.69008438565359, 47.39086469296122], [31.69117173389424, 47.39372326487448], [31.69161434666168, 47.39378264379888]]}, {"name": "مسار 6", "coords": [[31.69128257517355, 47.41647534423234], [31.69199137104414, 47.41954800144274], [31.69170984881947, 47.41962855634773], [31.69009481460245, 47.41958546243373], [31.68991374281935, 47.41965028157339], [31.68971342184738, 47.41996155335548], [31.68731222809805, 47.41975279793713], [31.68593230004262, 47.41929148435595], [31.68576111054092, 47.4194154605541], [31.68562659729932, 47.41966741489923], [31.68438688719955, 47.41974530856225], [31.68561897964049, 47.41965194699034], [31.68551937835929, 47.42015109157527], [31.6855564356396, 47.42073142907619], [31.68526968334238, 47.42160939061904], [31.6845427937404, 47.42338945010659], [31.68398346140355, 47.42861379429361], [31.68353965633954, 47.42888054103592]]}, {"name": "مسار 5", "coords": [[31.67564270169972, 47.41703735371099], [31.67600550179206, 47.41546303686706], [31.67837629345373, 47.40201284502593], [31.67877414277281, 47.40098166313516], [31.68065314154974, 47.40199593110679], [31.67875577511475, 47.40100754826184], [31.67985293409567, 47.39874451153324], [31.68169714891979, 47.39668473481851], [31.68410818385678, 47.39522018321325], [31.68713053122502, 47.40324111333005], [31.68868628654248, 47.40728584500998], [31.68847468742993, 47.40841296781637], [31.68802782065515, 47.40917204198959], [31.68805714654161, 47.40970383066653], [31.68819555355175, 47.4102996898955], [31.68826246842378, 47.41082226343624], [31.68828150325081, 47.41343050675277], [31.68847979934738, 47.41369090642264], [31.69060259992713, 47.41394955975221], [31.6907141030283, 47.41403442589102], [31.69073914252222, 47.4141153253622], [31.69076174630298, 47.41418790744049], [31.69127151455012, 47.41647110632037], [31.69098712641474, 47.41657138722464], [31.69078650397179, 47.41648422376541], [31.68944519002003, 47.41602007963284], [31.68845882710593, 47.41557629301384], [31.68782964574562, 47.41562663856603], [31.68741804849239, 47.41601122434048], [31.68716383834009, 47.41716169942242], [31.68694598984504, 47.41717144821161]]}, {"name": "مسار بلا عنوان", "coords": [[31.6666150906934, 47.39849904607359], [31.66639855834375, 47.39756474212097], [31.66613574607944, 47.39746985696615]]}, {"name": "مسار 4", "coords": [[31.67436350928402, 47.47842955133159], [31.67516656288273, 47.47869888790068], [31.6757491593339, 47.47882553686138], [31.67825020933367, 47.48007141401244], [31.67892342871675, 47.48062659834397], [31.68024279435186, 47.48227816478788], [31.68098978443531, 47.48153523612131], [31.68179283260186, 47.4815445605464], [31.68098832980554, 47.48152735299678], [31.6802381999689, 47.48228021531942], [31.68038252235758, 47.48272235894486], [31.68038727424822, 47.4837142954788], [31.68231881770352, 47.48461557263463]]}, {"name": "مسار 3", "coords": [[31.67287730566417, 47.47708443721298], [31.67325817657283, 47.477031804709], [31.67387803734784, 47.47740400337536], [31.6740159189962, 47.47710468737351]]}, {"name": "مسار 2", "coords": [[31.67474959666131, 47.42188703728507], [31.67566144473077, 47.41702989520146], [31.67419940895506, 47.41942521151228], [31.67052402285319, 47.43220792284141], [31.67051371642344, 47.43326685028852], [31.66930268177155, 47.43295652479325], [31.67051156031594, 47.4332529026386], [31.67162912945941, 47.43636448691842], [31.67036923007608, 47.43662403126667], [31.6690207639145, 47.43646574182352], [31.6703890177136, 47.43663739256494], [31.67164911059569, 47.4363853101222], [31.67188045969838, 47.43743080181312], [31.6705352619608, 47.43722937238726], [31.67187247246239, 47.43743300340559], [31.67195748281974, 47.43838757591642], [31.67129861695273, 47.44229727798102], [31.67121235710395, 47.44468421108841], [31.67165805596292, 47.44998586775749], [31.67246650184996, 47.45758842301279], [31.67154629227035, 47.45720317006188], [31.67244972543973, 47.45759245985273], [31.6728934640828, 47.46100339412444], [31.67370685818348, 47.4606740222551], [31.67285330678528, 47.46102403930441], [31.67319526423356, 47.46408923924179], [31.67139087160716, 47.46579230038788], [31.67319687987036, 47.46407524200612], [31.67354310540595, 47.46668105993944], [31.67344881782459, 47.46767079512072], [31.6711096665605, 47.46773307264263], [31.66879626862023, 47.46716369012475], [31.66741276006814, 47.46658501203864], [31.66875906315783, 47.46717023027195], [31.6711158245993, 47.46773783221962], [31.67344961091706, 47.46769771938512], [31.67328750676714, 47.46922881851206], [31.67268896453799, 47.47144547877319], [31.67339879399789, 47.4718331418105], [31.67271792419069, 47.47142620151632], [31.67050646545777, 47.4749510110173], [31.67436911690895, 47.47842767218953], [31.676018168024, 47.47820448418015], [31.67624130716452, 47.47781193708383], [31.67602024618412, 47.47820839990234], [31.67651781740303, 47.47823793682289], [31.67719138318921, 47.47872985709133], [31.67728686592707, 47.47859421136102]]}, {"name": "مسار PAD061", "coords": [[31.63921583562228, 47.44222072622597], [31.64021337456128, 47.44289512561398], [31.64136774219092, 47.44435083020911], [31.64073712069871, 47.45004645002603], [31.64095958379081, 47.4524364941798]]}, {"name": "مسار 1", "coords": [[31.64581723444365, 47.43241535927074], [31.64580953811272, 47.43596139996325], [31.64769212385139, 47.43696538073559], [31.64692041778374, 47.44199736131518], [31.64624275549717, 47.44188225082624], [31.64691903694623, 47.44200590096001], [31.64665163248554, 47.44446988943325], [31.64995349874734, 47.44556969465886], [31.65016229239394, 47.44624817583458], [31.64997932578828, 47.44555205721845], [31.64665641017519, 47.44448558343746], [31.64607045617142, 47.44618638882276], [31.64521150691632, 47.44621298116814]]}, {"name": "مسار 7433", "coords": [[31.67938905584807, 47.39950000068564], [31.67569768136401, 47.39978098729106], [31.67553827200224, 47.400280371613], [31.66607296185175, 47.39840777418976], [31.66343231380817, 47.40647416580376], [31.63303951706878, 47.45122685492844], [31.63262645184419, 47.45274931234351], [31.63348423825894, 47.45457087303109], [31.63293034576066, 47.45624245169712]]}, {"name": "مسار WS1&PAD024", "coords": [[31.65181259460731, 47.38262870319321], [31.65323390296412, 47.38290222206169], [31.65366705121119, 47.38378864235045], [31.65348892496267, 47.38622598725877], [31.65620874121655, 47.38856125425237], [31.65737318532209, 47.39013403965305], [31.65770312899818, 47.39197025871768], [31.6575736561268, 47.39388667493131], [31.65804121808307, 47.39604360635883], [31.65782390019867, 47.39666471835381], [31.65827917802888, 47.39877538041647], [31.65834212126701, 47.40170005809495], [31.65718690462993, 47.40656238012387], [31.65784325998897, 47.40831381575151], [31.66093125694281, 47.40827514588956], [31.66133157607933, 47.40948995942511]]}], "total_wells": 237, "total_oil": 188, "total_wi": 49};
+
+    // Load user additions from localStorage
+    const STORAGE_KEY = 'cpf1_custom_data_v1';
+    let customData = { pads: [], wells: {}, paths: [] };
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved) customData = { pads: saved.pads || [], wells: saved.wells || {}, paths: saved.paths || [] };
+    } catch(e) {}
+
+    function saveCustomData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(customData));
+    }
+
+    function getAllPlacemarks() {
+      const base = APP_DATA.placemarks.map(pm => {
+        const extraWells = customData.wells[pm.name] || [];
+        const allWells = [...pm.wells, ...extraWells];
+        return {
+          ...pm,
+          wells: allWells,
+          oil_count: allWells.filter(w => w.cat === 'Oil').length,
+          wi_count: allWells.filter(w => w.cat === 'WI').length,
+          isCustom: false
+        };
+      });
+      const added = customData.pads.map(pm => {
+        const extraWells = customData.wells[pm.name] || [];
+        const allWells = [...(pm.wells || []), ...extraWells];
+        return {
+          ...pm,
+          wells: allWells,
+          oil_count: allWells.filter(w => w.cat === 'Oil').length,
+          wi_count: allWells.filter(w => w.cat === 'WI').length,
+          isCustom: true
+        };
+      });
+      return [...base, ...added];
+    }
+
+    function getAllPaths() {
+      return [...APP_DATA.paths, ...customData.paths];
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.style.display = 'none', 2800);
+    }
+
+    // Init Map
+    const map = L.map('map', { zoomControl: true }).setView([31.675, 47.445], 12);
+    const satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+      attribution: 'Esri Satellite'
+    }).addTo(map);
+    const streetLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap'
+    });
+
+    function setLayer(type) {
+      if (type === 'sat') {
+        map.addLayer(satLayer); map.removeLayer(streetLayer);
+        document.getElementById('btnSat').classList.add('active');
+        document.getElementById('btnStreet').classList.remove('active');
+      } else {
+        map.addLayer(streetLayer); map.removeLayer(satLayer);
+        document.getElementById('btnStreet').classList.add('active');
+        document.getElementById('btnSat').classList.remove('active');
+      }
+    }
+
+    // Layers
+    const pathsGroup = L.layerGroup().addTo(map);
+    const markersGroup = L.layerGroup().addTo(map);
+    const routeGroup = L.layerGroup().addTo(map);
+    const drawGroup = L.layerGroup().addTo(map);
+    let pathsVisible = true;
+    const markerMap = {};
+
+    function renderPaths() {
+      pathsGroup.clearLayers();
+      getAllPaths().forEach(p => {
+        const line = L.polyline(p.coords, {
+          color: p.isCustom ? '#10b981' : '#38bdf8',
+          weight: p.isCustom ? 4 : 3,
+          opacity: 0.9,
+          dashArray: p.isCustom ? null : '6, 6'
+        });
+        line.bindTooltip(p.name + (p.isCustom ? ' (طريق مضاف)' : ''), { sticky: true });
+        pathsGroup.addLayer(line);
+      });
+    }
+
+    function togglePaths() {
+      pathsVisible = !pathsVisible;
+      if (pathsVisible) map.addLayer(pathsGroup); else map.removeLayer(pathsGroup);
+      document.getElementById('btnPaths').classList.toggle('active', pathsVisible);
+    }
+
+    function getColor(pm) {
+      if (pm.isCustom) return '#10b981';
+      if (pm.type === 'CPF') return '#ef4444';
+      if (pm.type === 'WS') return '#22c55e';
+      if (pm.type === 'WIBS') return '#eab308';
+      if (pm.oil_count > 0 && pm.wi_count === 0) return '#f59e0b'; // Oil only - orange
+      if (pm.wi_count > 0 && pm.oil_count === 0) return '#06b6d4'; // WI only - cyan
+      if (pm.oil_count > 0 && pm.wi_count > 0) return '#94a3b8';  // Mixed - slate/blue-grey
+      return '#38bdf8';
+    }
+
+    function buildPopup(pm) {
+      let rows = '';
+      if (pm.wells && pm.wells.length) {
+        rows = '<table class="well-table"><thead><tr><th>اسم البئر (الشجرة)</th><th>النوع</th></tr></thead><tbody>' +
+          pm.wells.map(w => `<tr><td>${w.name}</td><td><span class="${w.cat === 'Oil' ? 'tag-oil' : 'tag-wi'}">${w.cat}</span></td></tr>`).join('') +
+          '</tbody></table>';
+      } else {
+        rows = '<p style="font-size:12px;color:#64748b;margin-top:6px;">لا توجد آبار مرتبطة حالياً.</p>';
+      }
+      const gmapUrl = `https://www.google.com/maps/dir/?api=1&destination=${pm.lat},${pm.lon}`;
+      return `<div class="popup-wrap">
+        <div class="popup-title">${pm.name} ${pm.isCustom ? '🆕' : ''}</div>
+        <div class="popup-meta">الإحداثيات: ${pm.lat.toFixed(5)}, ${pm.lon.toFixed(5)}<br/>Oil: <b>${pm.oil_count}</b> | WI: <b>${pm.wi_count}</b></div>
+        <div class="popup-btns">
+          <button class="p-btn p-btn-route" onclick="routeToPad('${pm.name.replace(/'/g, "\\'")}')">🧭 توجيه للموقع</button>
+          <button class="p-btn p-btn-well" onclick="openAddWellModal('${pm.name.replace(/'/g, "\\'")}')">🌳 إضافة شجرة</button>
+          <a class="p-btn p-btn-gmap" href="${gmapUrl}" target="_blank" rel="noopener">Google Maps</a>
+        </div>
+        ${rows}
+      </div>`;
+    }
+
+    function renderMarkers() {
+      markersGroup.clearLayers();
+      for (const k in markerMap) delete markerMap[k];
+      getAllPlacemarks().forEach(pm => {
+        const col = getColor(pm);
+        const dotClass = pm.type === 'CPF' ? 'cpf' : (pm.type === 'WS' ? 'ws' : '');
+        const lblClass = pm.isCustom ? 'custom' : (pm.type === 'CPF' ? 'cpf' : (pm.type === 'WS' ? 'ws' : ''));
+        const iconHtml = `
+          <div class="pad-marker-wrap">
+            <div class="pad-dot ${dotClass}" style="background:${col};"></div>
+            <div class="pad-label ${lblClass}">${pm.name}</div>
+          </div>
+        `;
+        const icon = L.divIcon({
+          className: 'custom-pad-icon',
+          html: iconHtml,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0]
+        });
+        const m = L.marker([pm.lat, pm.lon], { icon: icon });
+        m.bindPopup(buildPopup(pm), { maxWidth: 320, offset: [0, -18] });
+        markersGroup.addLayer(m);
+        markerMap[pm.name] = m;
+      });
+    }
+
+    let currentFilter = 'ALL';
+    function updateHeaderStats() {
+      const all = getAllPlacemarks();
+      const totalOil = all.reduce((s, p) => s + p.oil_count, 0);
+      const totalWi = all.reduce((s, p) => s + p.wi_count, 0);
+      const totalPaths = getAllPaths().length;
+      document.getElementById('s-oil').textContent = totalOil;
+      document.getElementById('s-wi').textContent = totalWi;
+      document.getElementById('subStats').textContent = `${all.length} موقع · ${totalPaths} مسار · ${totalOil + totalWi} بئر`;
+    }
+
+    function renderList() {
+      const q = document.getElementById('searchInput').value.trim().toUpperCase();
+      const listEl = document.getElementById('padList');
+      listEl.innerHTML = '';
+
+      getAllPlacemarks().forEach(pm => {
+        const matchName = pm.name.toUpperCase().includes(q);
+        const matchWell = pm.wells.some(w => w.name.toUpperCase().includes(q));
+        if (q && !matchName && !matchWell) return;
+        if (currentFilter === 'Oil' && pm.oil_count === 0) return;
+        if (currentFilter === 'WI' && pm.wi_count === 0) return;
+        if (currentFilter === 'CUSTOM' && !pm.isCustom && !(customData.wells[pm.name] && customData.wells[pm.name].length)) return;
+
+        const div = document.createElement('div');
+        div.className = 'pad-item';
+        div.innerHTML = `
+          <div>
+            <div class="pad-name">${pm.name} ${pm.isCustom ? '🆕' : ''}</div>
+            <div class="pad-sub">${pm.wells.length} بئر</div>
+          </div>
+          <div class="badges">
+            ${pm.oil_count ? `<span class="badge badge-oil">Oil ${pm.oil_count}</span>` : ''}
+            ${pm.wi_count ? `<span class="badge badge-wi">WI ${pm.wi_count}</span>` : ''}
+            ${pm.isCustom ? `<span class="badge badge-custom">جديد</span>` : ''}
+          </div>
+        `;
+        div.onclick = () => {
+          map.setView([pm.lat, pm.lon], 15);
+          markerMap[pm.name].openPopup();
+          document.querySelectorAll('.pad-item').forEach(el => el.classList.remove('active'));
+          div.classList.add('active');
+          document.getElementById('sidebar').classList.remove('open');
+        };
+        listEl.appendChild(div);
+      });
+      updateHeaderStats();
+    }
+
+    document.getElementById('searchInput').addEventListener('input', renderList);
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentFilter = btn.dataset.filter;
+        renderList();
+      });
+    });
+
+    // ====== Geolocation (موقعي) ======
+    let userLocation = null;
+    let userMarker = null;
+
+    function locateUser(callback) {
+      if (!navigator.geolocation) {
+        showToast('المتصفح لا يدعم تحديد الموقع');
+        return;
+      }
+      showToast('جاري تحديد موقعك...');
+      navigator.geolocation.getCurrentPosition(pos => {
+        userLocation = [pos.coords.latitude, pos.coords.longitude];
+        if (userMarker) map.removeLayer(userMarker);
+        userMarker = L.circleMarker(userLocation, {
+          radius: 9, fillColor: '#2563eb', color: '#ffffff', weight: 3, fillOpacity: 1
+        }).addTo(map).bindTooltip('موقعي الحالي', { permanent: false });
+        map.setView(userLocation, 14);
+        showToast('تم تحديد موقعك بنجاح');
+        if (callback) callback(userLocation);
+      }, err => {
+        showToast('تعذر تحديد الموقع، يرجى السماح بالوصول إلى GPS');
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    }
+
+    // ====== Routing (توجيه مثل Google Maps + إنشاء طريق تلقائي عند عدم وجود طريق) ======
+    let lastRouteCoords = null;
+    let lastRouteTargetName = '';
+
+    function haversineKm(a, b) {
+      const R = 6371;
+      const dLat = (b[0] - a[0]) * Math.PI / 180;
+      const dLon = (b[1] - a[1]) * Math.PI / 180;
+      const s = Math.sin(dLat/2)**2 + Math.cos(a[0]*Math.PI/180)*Math.cos(b[0]*Math.PI/180)*Math.sin(dLon/2)**2;
+      return 2 * R * Math.asin(Math.sqrt(s));
+    }
+
+    async function routeToPad(padName) {
+      const pm = getAllPlacemarks().find(p => p.name === padName);
+      if (!pm) return;
+      map.closePopup();
+
+      const executeRoute = async (origin) => {
+        routeGroup.clearLayers();
+        lastRouteTargetName = pm.name;
+        const banner = document.getElementById('routeBanner');
+        const info = document.getElementById('routeInfo');
+        document.getElementById('routeTitle').textContent = `مسار إلى: ${pm.name}`;
+        document.getElementById('gmapExternalLink').href = `https://www.google.com/maps/dir/?api=1&origin=${origin[0]},${origin[1]}&destination=${pm.lat},${pm.lon}`;
+        banner.style.display = 'block';
+        info.textContent = 'جاري البحث عن أفضل طريق...';
+
+        try {
+          const url = `https://router.project-osrm.org/route/v1/driving/${origin[1]},${origin[0]};${pm.lon},${pm.lat}?overview=full&geometries=geojson`;
+          const res = await fetch(url);
+          const json = await res.json();
+          if (json.code === 'Ok' && json.routes && json.routes.length) {
+            const route = json.routes[0];
+            const coords = route.geometry.coordinates.map(c => [c[1], c[0]]);
+            const distKm = (route.distance / 1000).toFixed(2);
+            const mins = Math.max(1, Math.round(route.duration / 60));
+            lastRouteCoords = coords;
+            L.polyline(coords, { color: '#2563eb', weight: 6, opacity: 0.9 }).addTo(routeGroup);
+            map.fitBounds(L.latLngBounds(coords), { padding: [50, 50] });
+            info.innerHTML = `المسافة: <b>${distKm} كم</b> · الوقت التقريبي: <b>${mins} دقيقة</b>`;
+          } else {
+            throw new Error('No road route');
+          }
+        } catch (e) {
+          // No road found -> automatically create a direct path!
+          const directCoords = [origin, [pm.lat, pm.lon]];
+          lastRouteCoords = directCoords;
+          const distKm = haversineKm(origin, [pm.lat, pm.lon]).toFixed(2);
+          L.polyline(directCoords, { color: '#f59e0b', weight: 4, opacity: 0.95, dashArray: '8, 8' }).addTo(routeGroup);
+          map.fitBounds(L.latLngBounds(directCoords), { padding: [50, 50] });
+          info.innerHTML = `لم يُعثر على طريق رسمي — تم إنشاء مسار مباشر (~<b>${distKm} كم</b>). يمكنك حفظه كطريق أو رسمه يدوياً.`;
+        }
+      };
+
+      if (userLocation) {
+        executeRoute(userLocation);
+      } else {
+        locateUser((loc) => executeRoute(loc));
+      }
+    }
+
+    function createPathFromCurrentRoute() {
+      if (!lastRouteCoords || lastRouteCoords.length < 2) return;
+      const pName = prompt('أدخل اسم الطريق المراد حفظه:', `طريق إلى ${lastRouteTargetName}`);
+      if (!pName) return;
+      customData.paths.push({ name: pName.trim(), coords: lastRouteCoords, isCustom: true });
+      saveCustomData();
+      renderPaths();
+      updateHeaderStats();
+      showToast('تم حفظ الطريق بنجاح');
+    }
+
+    function clearRoute() {
+      routeGroup.clearLayers();
+      document.getElementById('routeBanner').style.display = 'none';
+      lastRouteCoords = null;
+    }
+
+    // ====== Draw Custom Path Manually (إنشاء طريق يدوياً) ======
+    let isDrawingPath = false;
+    let drawCoords = [];
+    let drawLine = null;
+
+    function startDrawPath() {
+      isDrawingPath = true;
+      drawCoords = [];
+      drawGroup.clearLayers();
+      document.getElementById('drawCount').textContent = '0';
+      document.getElementById('drawBanner').style.display = 'block';
+      showToast('انقر على الخريطة لتحديد نقاط الطريق');
+    }
+
+    function undoDrawPoint() {
+      drawCoords.pop();
+      updateDrawPreview();
+    }
+
+    function updateDrawPreview() {
+      drawGroup.clearLayers();
+      document.getElementById('drawCount').textContent = drawCoords.length;
+      if (drawCoords.length > 0) {
+        drawCoords.forEach(pt => {
+          L.circleMarker(pt, { radius: 5, fillColor: '#f59e0b', color: '#0f172a', weight: 1.5, fillOpacity: 1 }).addTo(drawGroup);
+        });
+      }
+      if (drawCoords.length >= 2) {
+        drawLine = L.polyline(drawCoords, { color: '#f59e0b', weight: 4 }).addTo(drawGroup);
+      }
+    }
+
+    function saveDrawnPath() {
+      if (drawCoords.length < 2) {
+        showToast('يجب إضافة نقطتين على الأقل لإنشاء الطريق');
+        return;
+      }
+      const name = prompt('أدخل اسم الطريق الجديد:', `مسار جديد ${customData.paths.length + 1}`);
+      if (!name) return;
+      customData.paths.push({ name: name.trim(), coords: drawCoords, isCustom: true });
+      saveCustomData();
+      renderPaths();
+      updateHeaderStats();
+      cancelDrawPath();
+      showToast('تم إنشاء الطريق وحفظه على الخريطة');
+    }
+
+    function cancelDrawPath() {
+      isDrawingPath = false;
+      drawCoords = [];
+      drawGroup.clearLayers();
+      document.getElementById('drawBanner').style.display = 'none';
+    }
+
+    // ====== Add PAD Modal ======
+    let isPickingCoords = false;
+
+    function openAddPadModal() {
+      document.getElementById('newPadName').value = '';
+      if (!document.getElementById('newPadLat').value) {
+        const c = map.getCenter();
+        document.getElementById('newPadLat').value = c.lat.toFixed(6);
+        document.getElementById('newPadLon').value = c.lng.toFixed(6);
+      }
+      document.getElementById('addPadModal').classList.add('open');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.remove('open');
+    }
+
+    function pickCoordsOnMap() {
+      closeModal('addPadModal');
+      isPickingCoords = true;
+      showToast('انقر على الموقع المطلوب في الخريطة');
+    }
+
+    map.on('click', (e) => {
+      if (isPickingCoords) {
+        document.getElementById('newPadLat').value = e.latlng.lat.toFixed(6);
+        document.getElementById('newPadLon').value = e.latlng.lng.toFixed(6);
+        isPickingCoords = false;
+        document.getElementById('addPadModal').classList.add('open');
+        showToast('تم التقاط الإحداثيات');
+      } else if (isDrawingPath) {
+        drawCoords.push([e.latlng.lat, e.latlng.lng]);
+        updateDrawPreview();
+      }
+    });
+
+    function saveNewPad() {
+      const name = document.getElementById('newPadName').value.trim();
+      const type = document.getElementById('newPadType').value;
+      const lat = parseFloat(document.getElementById('newPadLat').value);
+      const lon = parseFloat(document.getElementById('newPadLon').value);
+      if (!name || isNaN(lat) || isNaN(lon)) {
+        showToast('يرجى إدخال الاسم والإحداثيات الصحيحة');
+        return;
+      }
+      customData.pads.push({ name, type, lat, lon, alt: 0, wells: [] });
+      saveCustomData();
+      renderMarkers();
+      renderList();
+      closeModal('addPadModal');
+      map.setView([lat, lon], 15);
+      markerMap[name].openPopup();
+      showToast(`تمت إضافة ${name} بنجاح`);
+    }
+
+    // ====== Add Well (Tree) Modal ======
+    let currentTargetPad = '';
+
+    function openAddWellModal(padName) {
+      currentTargetPad = padName;
+      document.getElementById('targetPadLabel').textContent = padName;
+      document.getElementById('newWellName').value = '';
+      document.getElementById('addWellModal').classList.add('open');
+    }
+
+    function saveNewWell() {
+      const name = document.getElementById('newWellName').value.trim();
+      const cat = document.getElementById('newWellCat').value;
+      if (!name || !currentTargetPad) {
+        showToast('يرجى إدخال اسم البئر');
+        return;
+      }
+      if (!customData.wells[currentTargetPad]) customData.wells[currentTargetPad] = [];
+      customData.wells[currentTargetPad].push({ name, cat });
+      saveCustomData();
+      renderMarkers();
+      renderList();
+      closeModal('addWellModal');
+      if (markerMap[currentTargetPad]) markerMap[currentTargetPad].openPopup();
+      showToast(`تمت إضافة البئر ${name} إلى ${currentTargetPad}`);
+    }
+
+    // Initial render
+    renderPaths();
+    renderMarkers();
+    renderList();
+
+    // Service Worker & PWA Install Prompt
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    let deferredPrompt;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-flex';
+    });
+    installBtn.addEventListener('click', async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
