@@ -506,20 +506,26 @@
       </div>
     </div>
   </div>
-  <div><b>Data map:</b> Eng.Sajad Jabbar</div>
-  </div>
+
 
   
   <!-- About Modal -->
   <div id="aboutModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('aboutModal')">
-    <div class="modal" style="direction:ltr; text-align:left; max-width:340px;">
-      <h2 style="text-align:center; margin-bottom:14px;">About</h2>
-      <div style="background:rgba(15,23,42,0.6); border:1px solid var(--border); border-radius:10px; padding:14px; line-height:1.8; font-size:14px;">
+    <div class="modal" id="aboutModalBox" style="max-width:360px;">
+      <h2 id="aboutTitle" style="text-align:center; margin-bottom:14px;">About</h2>
+      <div style="background:rgba(15,23,42,0.6); border:1px solid var(--border); border-radius:10px; padding:14px; line-height:1.8; font-size:14px; direction:ltr; text-align:left; margin-bottom:14px;">
         <div><b style="color:var(--accent);">Designer:</b> Eng.Husam Aymen</div>
         <div><b style="color:var(--accent);">Data map:</b> Eng.Sajad Jabbar</div>
       </div>
+      <div style="margin-bottom:12px;">
+        <label id="langLabel" style="display:block; font-size:12px; color:var(--muted); margin-bottom:6px; text-align:center;">Language / اللغة</label>
+        <div style="display:flex; gap:8px; justify-content:center;">
+          <button id="langArBtn" class="btn btn-primary" style="flex:1; justify-content:center;" onclick="setLanguage('ar')">العربية</button>
+          <button id="langEnBtn" class="btn" style="flex:1; justify-content:center;" onclick="setLanguage('en')">English</button>
+        </div>
+      </div>
       <div class="modal-footer" style="justify-content:center;">
-        <button class="btn btn-primary" onclick="closeModal('aboutModal')">Close</button>
+        <button id="aboutCloseBtn" class="btn btn-primary" onclick="closeModal('aboutModal')">Close</button>
       </div>
     </div>
   </div>
@@ -1251,7 +1257,73 @@
       reader.readAsText(file);
     }
 
+    
+    // ====== Language Switcher (AR / EN) ======
+    const LANG_KEY = 'cpf1_lang_v1';
+    let currentLang = localStorage.getItem(LANG_KEY) || 'ar';
+
+    function setLanguage(lang) {
+      currentLang = lang === 'en' ? 'en' : 'ar';
+      localStorage.setItem(LANG_KEY, currentLang);
+      const isEn = currentLang === 'en';
+      document.documentElement.lang = isEn ? 'en' : 'ar';
+      document.documentElement.dir = isEn ? 'ltr' : 'rtl';
+
+      // Active buttons in About modal
+      const arBtn = document.getElementById('langArBtn');
+      const enBtn = document.getElementById('langEnBtn');
+      if (arBtn && enBtn) {
+        arBtn.className = isEn ? 'btn' : 'btn btn-primary';
+        enBtn.className = isEn ? 'btn btn-primary' : 'btn';
+      }
+
+      // Header title
+      const h1 = document.querySelector('header .brand h1');
+      if (h1) h1.textContent = isEn ? 'CPF1 PADs — Oilfield Map' : 'CPF1 PADs — خريطة الحقول النفطية';
+
+      // Header buttons
+      const locBtn = document.querySelector("button[onclick='locateUser()']");
+      if (locBtn) locBtn.textContent = isEn ? '📍 My Location' : '📍 موقعي';
+      const addPadBtn = document.querySelector("button[onclick='openAddPadModal()']");
+      if (addPadBtn) addPadBtn.textContent = isEn ? '➕ Add PAD' : '➕ إضافة باد';
+      const drawBtn = document.querySelector("button[onclick='startDrawPath()']");
+      if (drawBtn) drawBtn.textContent = isEn ? '〰 New Path' : '〰 إنشاء طريق';
+      const expBtn = document.querySelector("button[onclick='exportData()']");
+      if (expBtn) expBtn.textContent = isEn ? '⬇ Export' : '⬇ تصدير';
+      const impBtn = document.querySelector("button[onclick*=importFile]");
+      if (impBtn) impBtn.textContent = isEn ? '⬆ Import' : '⬆ استيراد';
+      const aboutBtn = document.querySelector("button[onclick='openAboutModal()']");
+      if (aboutBtn) aboutBtn.textContent = isEn ? 'ℹ️ About' : 'ℹ️ حول';
+      const instBtn = document.getElementById('installBtn');
+      if (instBtn) instBtn.textContent = isEn ? '⬇ Install' : '⬇ تثبيت';
+
+      // Search & Filters
+      const searchEl = document.getElementById('searchInput');
+      if (searchEl) searchEl.placeholder = isEn ? 'Search PAD or well (e.g. PAD041 or HF001)...' : 'ابحث عن PAD أو بئر (مثال: PAD041 أو HF001)...';
+      document.querySelectorAll('.filter-btn').forEach(b => {
+        if (b.dataset.filter === 'ALL') b.textContent = isEn ? 'All' : 'الكل';
+        if (b.dataset.filter === 'CUSTOM') b.textContent = isEn ? 'Added' : 'مضافة';
+      });
+
+      // Layer buttons
+      const btnSat = document.getElementById('btnSat');
+      if (btnSat) btnSat.textContent = isEn ? '🛰 Satellite' : '🛰 قمر صناعي';
+      const btnStreet = document.getElementById('btnStreet');
+      if (btnStreet) btnStreet.textContent = isEn ? '🗺 Map' : '🗺 خريطة';
+      const btnPaths = document.getElementById('btnPaths');
+      if (btnPaths) btnPaths.textContent = isEn ? '〰 Paths' : '〰 المسارات';
+
+      // About modal labels
+      const aboutTitle = document.getElementById('aboutTitle');
+      if (aboutTitle) aboutTitle.textContent = isEn ? 'About' : 'حول التطبيق';
+      const aboutClose = document.getElementById('aboutCloseBtn');
+      if (aboutClose) aboutClose.textContent = isEn ? 'Close' : 'إغلاق';
+
+      renderList();
+    }
+
     // Initial render
+    setLanguage(currentLang);
     renderPaths();
     renderMarkers();
     renderList();
