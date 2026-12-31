@@ -325,35 +325,6 @@
       border: none;
     }
 
-
-    .credits-badge {
-      position: fixed;
-      bottom: 8px;
-      right: 12px;
-      z-index: 820;
-      background: rgba(15, 23, 42, 0.88);
-      border: 1px solid rgba(56, 189, 248, 0.35);
-      border-radius: 10px;
-      padding: 5px 10px;
-      font-size: 11px;
-      color: #e2e8f0;
-      direction: ltr;
-      text-align: left;
-      line-height: 1.45;
-      backdrop-filter: blur(6px);
-      pointer-events: auto;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
-    }
-    .credits-badge b { color: #38bdf8; }
-    @media (max-width: 768px) {
-      .credits-badge {
-        bottom: 62px;
-        right: 10px;
-        font-size: 10px;
-        padding: 4px 8px;
-      }
-    }
-
     @media (max-width: 768px) {
       .toggle-sidebar-btn { display: inline-flex; }
       .stats-bar { display: none; }
@@ -389,6 +360,7 @@
       <button class="btn" onclick="exportData()" title="تصدير البيانات كملف JSON">⬇ تصدير</button>
       <button class="btn" onclick="document.getElementById('importFile').click()" title="استيراد بيانات من ملف JSON">⬆ استيراد</button>
       <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importData(event)" />
+      <button class="btn" onclick="openAboutModal()" title="About">ℹ️ About</button>
       <button id="installBtn" class="btn btn-primary install-btn">⬇ تثبيت</button>
     </div>
   </header>
@@ -534,11 +506,22 @@
       </div>
     </div>
   </div>
+  <div><b>Data map:</b> Eng.Sajad Jabbar</div>
+  </div>
 
   
-  <div class="credits-badge">
-    <div><b>Designer:</b> Eng.Husam Aymen</div>
-    <div><b>Data map:</b> Eng.Sajad Jabbar</div>
+  <!-- About Modal -->
+  <div id="aboutModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('aboutModal')">
+    <div class="modal" style="direction:ltr; text-align:left; max-width:340px;">
+      <h2 style="text-align:center; margin-bottom:14px;">About</h2>
+      <div style="background:rgba(15,23,42,0.6); border:1px solid var(--border); border-radius:10px; padding:14px; line-height:1.8; font-size:14px;">
+        <div><b style="color:var(--accent);">Designer:</b> Eng.Husam Aymen</div>
+        <div><b style="color:var(--accent);">Data map:</b> Eng.Sajad Jabbar</div>
+      </div>
+      <div class="modal-footer" style="justify-content:center;">
+        <button class="btn btn-primary" onclick="closeModal('aboutModal')">Close</button>
+      </div>
+    </div>
   </div>
 
   <div id="toast"></div>
@@ -1040,6 +1023,10 @@
         document.getElementById('newPadLon').value = c.lng.toFixed(6);
       }
       document.getElementById('addPadModal').classList.add('open');
+    }
+
+    function openAboutModal() {
+      document.getElementById('aboutModal').classList.add('open');
     }
 
     function closeModal(id) {
