@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="CPF1 PADs" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
-  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230f172a'/%3E%3Ccircle cx='256' cy='256' r='180' fill='%231e293b' stroke='%2338bdf8' stroke-width='12'/%3E%3Cpath d='M256 120 L290 220 L320 340 L192 340 L222 220 Z' fill='none' stroke='%23f59e0b' stroke-width='16' stroke-linejoin='round'/%3E%3Cline x1='210' y1='270' x2='302' y2='270' stroke='%23f59e0b' stroke-width='12'/%3E%3Cline x1='226' y1='210' x2='286' y2='210' stroke='%23f59e0b' stroke-width='10'/%3E%3Ccircle cx='256' cy='120' r='18' fill='%2338bdf8'/%3E%3Crect x='170' y='340' width='172' height='24' rx='6' fill='%23f59e0b'/%3E%3C/svg%3E" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230f172a'/%3E%3Ccircle cx='256' cy='256' r='180' fill='%231e293b' stroke='%2338bdf8' stroke-width='12'/%3E%3Cpath d='M256 120 L290 220 L320 340 L192 340 L222 220 Z' fill='none' stroke='%23f59e0b' stroke-width='16' stroke-linejoin='round'/%3E%3Cline x1='210' y1='270' x2='302' y2='270' stroke='%23f59e0b' stroke-width='12'/%3E%3Cline x1='226' y1='210' x2='286' y2='210' stroke='%23f59e0b' stroke-width='10'/%3E%3Ccircle cx='256' cy='120' r='18' fill='%2338bdf8'/%3E%3Crect x='170' y='340' width='172' height='24' rx='6' fill='%23f59e0b'/%3E%3C/svg%3E" />
   <title>CPF1 PADs — خريطة حقول النفط التفاعلية</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -213,6 +213,8 @@
     }
     .p-btn-route { background: #0284c7; }
     .p-btn-well { background: #059669; }
+    
+    .p-btn-edit { background: #d97706; }
     .p-btn-gmap { background: #475569; text-decoration: none; display: inline-flex; align-items: center; }
 
     /* Modals */
@@ -341,7 +343,7 @@
   <header>
     <div class="brand">
       <button class="btn toggle-sidebar-btn" onclick="document.getElementById('sidebar').classList.toggle('open')">☰</button>
-      <img src="./icon.svg" alt="CPF1" />
+      <img src="data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' rx='96' fill='%230f172a'/%3E%3Ccircle cx='256' cy='256' r='180' fill='%231e293b' stroke='%2338bdf8' stroke-width='12'/%3E%3Cpath d='M256 120 L290 220 L320 340 L192 340 L222 220 Z' fill='none' stroke='%23f59e0b' stroke-width='16' stroke-linejoin='round'/%3E%3Cline x1='210' y1='270' x2='302' y2='270' stroke='%23f59e0b' stroke-width='12'/%3E%3Cline x1='226' y1='210' x2='286' y2='210' stroke='%23f59e0b' stroke-width='10'/%3E%3Ccircle cx='256' cy='120' r='18' fill='%2338bdf8'/%3E%3Crect x='170' y='340' width='172' height='24' rx='6' fill='%23f59e0b'/%3E%3C/svg%3E" alt="CPF1" />
       <div>
         <h1>CPF1 PADs — خريطة الحقول النفطية</h1>
         <span id="subStats">57 موقع · 29 مسار · 237 بئر</span>
@@ -439,6 +441,46 @@
     </div>
   </div>
 
+  
+  <!-- Edit PAD Modal -->
+  <div id="editPadModal" class="modal-backdrop">
+    <div class="modal">
+      <h2>✏️ تعديل الموقع: <span id="editPadOrigLabel"></span></h2>
+      <div class="form-group">
+        <label>اسم الموقع الجديد</label>
+        <input id="editPadName" type="text" />
+      </div>
+      <div class="form-group">
+        <label>النوع</label>
+        <select id="editPadType">
+          <option value="PAD">PAD</option>
+          <option value="WS">WS</option>
+          <option value="WIBS">WIBS</option>
+          <option value="HF">HF</option>
+          <option value="CPF">CPF</option>
+        </select>
+      </div>
+      <div class="row-2">
+        <div class="form-group">
+          <label>خط العرض (Lat)</label>
+          <input id="editPadLat" type="number" step="any" />
+        </div>
+        <div class="form-group">
+          <label>خط الطول (Lon)</label>
+          <input id="editPadLon" type="number" step="any" />
+        </div>
+      </div>
+      <button class="btn" style="width:100%; justify-content:center; margin-bottom:6px;" onclick="pickEditCoordsOnMap()">🗺 اختيار موقع جديد بالنقر على الخريطة</button>
+      <div class="modal-footer" style="justify-content:space-between;">
+        <button class="btn btn-danger" id="deleteCustomPadBtn" onclick="deleteCurrentPad()" style="display:none;">🗑 حذف الموقع</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" onclick="closeModal('editPadModal')">إلغاء</button>
+          <button class="btn btn-success" onclick="saveEditedPad()">حفظ التعديل</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Add Well (Tree) Modal -->
   <div id="addWellModal" class="modal-backdrop">
     <div class="modal">
@@ -468,10 +510,10 @@
 
     // Load user additions from localStorage
     const STORAGE_KEY = 'cpf1_custom_data_v1';
-    let customData = { pads: [], wells: {}, paths: [] };
+    let customData = { pads: [], wells: {}, paths: [], edits: {} };
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (saved) customData = { pads: saved.pads || [], wells: saved.wells || {}, paths: saved.paths || [] };
+      if (saved) customData = { pads: saved.pads || [], wells: saved.wells || {}, paths: saved.paths || [], edits: saved.edits || {} };
     } catch(e) {}
 
     function saveCustomData() {
@@ -480,14 +522,22 @@
 
     function getAllPlacemarks() {
       const base = APP_DATA.placemarks.map(pm => {
-        const extraWells = customData.wells[pm.name] || [];
+        const ed = (customData.edits && customData.edits[pm.name]) || {};
+        const effectiveName = ed.name || pm.name;
+        const extraWells = customData.wells[effectiveName] || customData.wells[pm.name] || [];
         const allWells = [...pm.wells, ...extraWells];
         return {
           ...pm,
+          origName: pm.name,
+          name: effectiveName,
+          type: ed.type || pm.type,
+          lat: ed.lat !== undefined ? ed.lat : pm.lat,
+          lon: ed.lon !== undefined ? ed.lon : pm.lon,
           wells: allWells,
           oil_count: allWells.filter(w => w.cat === 'Oil').length,
           wi_count: allWells.filter(w => w.cat === 'WI').length,
-          isCustom: false
+          isCustom: false,
+          isEdited: Object.keys(ed).length > 0
         };
       });
       const added = customData.pads.map(pm => {
@@ -592,6 +642,7 @@
         <div class="popup-btns">
           <button class="p-btn p-btn-route" onclick="routeToPad('${pm.name.replace(/'/g, "\\'")}')">🧭 توجيه للموقع</button>
           <button class="p-btn p-btn-well" onclick="openAddWellModal('${pm.name.replace(/'/g, "\\'")}')">🌳 إضافة شجرة</button>
+          <button class="p-btn p-btn-edit" onclick="openEditPadModal('${pm.name.replace(/'/g, "\\'")}')">✏️ تعديل</button>
           <a class="p-btn p-btn-gmap" href="${gmapUrl}" target="_blank" rel="noopener">Google Maps</a>
         </div>
         ${rows}
@@ -863,7 +914,13 @@
     }
 
     map.on('click', (e) => {
-      if (isPickingCoords) {
+      if (isPickingEditCoords) {
+        document.getElementById('editPadLat').value = e.latlng.lat.toFixed(6);
+        document.getElementById('editPadLon').value = e.latlng.lng.toFixed(6);
+        isPickingEditCoords = false;
+        document.getElementById('editPadModal').classList.add('open');
+        showToast('تم تحديث الإحداثيات');
+      } else if (isPickingCoords) {
         document.getElementById('newPadLat').value = e.latlng.lat.toFixed(6);
         document.getElementById('newPadLon').value = e.latlng.lng.toFixed(6);
         isPickingCoords = false;
@@ -892,6 +949,74 @@
       map.setView([lat, lon], 15);
       markerMap[name].openPopup();
       showToast(`تمت إضافة ${name} بنجاح`);
+    }
+
+    
+    // ====== Edit Existing PAD ======
+    let currentEditingPad = null;
+    let isPickingEditCoords = false;
+
+    function openEditPadModal(padName) {
+      const pm = getAllPlacemarks().find(p => p.name === padName);
+      if (!pm) return;
+      currentEditingPad = pm;
+      document.getElementById('editPadOrigLabel').textContent = pm.name;
+      document.getElementById('editPadName').value = pm.name;
+      document.getElementById('editPadType').value = pm.type || 'PAD';
+      document.getElementById('editPadLat').value = pm.lat.toFixed(6);
+      document.getElementById('editPadLon').value = pm.lon.toFixed(6);
+      document.getElementById('deleteCustomPadBtn').style.display = pm.isCustom ? 'inline-flex' : 'none';
+      map.closePopup();
+      document.getElementById('editPadModal').classList.add('open');
+    }
+
+    function pickEditCoordsOnMap() {
+      closeModal('editPadModal');
+      isPickingEditCoords = true;
+      showToast('انقر على الموقع الجديد في الخريطة');
+    }
+
+    function saveEditedPad() {
+      if (!currentEditingPad) return;
+      const newName = document.getElementById('editPadName').value.trim();
+      const newType = document.getElementById('editPadType').value;
+      const newLat = parseFloat(document.getElementById('editPadLat').value);
+      const newLon = parseFloat(document.getElementById('editPadLon').value);
+      if (!newName || isNaN(newLat) || isNaN(newLon)) {
+        showToast('يرجى إدخال الاسم والإحداثيات الصحيحة');
+        return;
+      }
+      if (currentEditingPad.isCustom) {
+        const idx = customData.pads.findIndex(p => p.name === currentEditingPad.name);
+        if (idx !== -1) {
+          customData.pads[idx].name = newName;
+          customData.pads[idx].type = newType;
+          customData.pads[idx].lat = newLat;
+          customData.pads[idx].lon = newLon;
+        }
+      } else {
+        const key = currentEditingPad.origName || currentEditingPad.name;
+        if (!customData.edits) customData.edits = {};
+        customData.edits[key] = { name: newName, type: newType, lat: newLat, lon: newLon };
+      }
+      saveCustomData();
+      renderMarkers();
+      renderList();
+      closeModal('editPadModal');
+      map.setView([newLat, newLon], 15);
+      if (markerMap[newName]) markerMap[newName].openPopup();
+      showToast(`تم تعديل ${newName} بنجاح`);
+    }
+
+    function deleteCurrentPad() {
+      if (!currentEditingPad || !currentEditingPad.isCustom) return;
+      if (!confirm(`هل تريد حذف الموقع ${currentEditingPad.name}؟`)) return;
+      customData.pads = customData.pads.filter(p => p.name !== currentEditingPad.name);
+      saveCustomData();
+      renderMarkers();
+      renderList();
+      closeModal('editPadModal');
+      showToast(`تم حذف ${currentEditingPad.name}`);
     }
 
     // ====== Add Well (Tree) Modal ======
