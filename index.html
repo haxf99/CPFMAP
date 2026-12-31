@@ -325,6 +325,35 @@
       border: none;
     }
 
+
+    .credits-badge {
+      position: fixed;
+      bottom: 8px;
+      right: 12px;
+      z-index: 820;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 10px;
+      padding: 5px 10px;
+      font-size: 11px;
+      color: #e2e8f0;
+      direction: ltr;
+      text-align: left;
+      line-height: 1.45;
+      backdrop-filter: blur(6px);
+      pointer-events: auto;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.35);
+    }
+    .credits-badge b { color: #38bdf8; }
+    @media (max-width: 768px) {
+      .credits-badge {
+        bottom: 62px;
+        right: 10px;
+        font-size: 10px;
+        padding: 4px 8px;
+      }
+    }
+
     @media (max-width: 768px) {
       .toggle-sidebar-btn { display: inline-flex; }
       .stats-bar { display: none; }
@@ -357,6 +386,9 @@
       <button class="btn btn-primary" onclick="locateUser()">📍 موقعي</button>
       <button class="btn btn-success" onclick="openAddPadModal()">➕ إضافة باد</button>
       <button class="btn btn-warning" onclick="startDrawPath()">〰 إنشاء طريق</button>
+      <button class="btn" onclick="exportData()" title="تصدير البيانات كملف JSON">⬇ تصدير</button>
+      <button class="btn" onclick="document.getElementById('importFile').click()" title="استيراد بيانات من ملف JSON">⬆ استيراد</button>
+      <input type="file" id="importFile" accept=".json,application/json" style="display:none" onchange="importData(event)" />
       <button id="installBtn" class="btn btn-primary install-btn">⬇ تثبيت</button>
     </div>
   </header>
@@ -501,6 +533,12 @@
         <button class="btn btn-success" onclick="saveNewWell()">إضافة الشجرة</button>
       </div>
     </div>
+  </div>
+
+  
+  <div class="credits-badge">
+    <div><b>Designer:</b> Eng.Husam Aymen</div>
+    <div><b>Data map:</b> Eng.Sajad Jabbar</div>
   </div>
 
   <div id="toast"></div>
@@ -770,6 +808,94 @@
       return 2 * R * Math.asin(Math.sqrt(s));
     }
 
+    
+    // ====== Graph Routing Using Drawn Paths (المسارات المرسومة) ======
+    function findBestDrawnPath(origin, dest) {
+      const allPaths = getAllPaths();
+      if (!allPaths || allPaths.length === 0) return null;
+
+      // Build graph nodes & edges from all drawn paths
+      const nodes = [];
+      const adj = [];
+      const SNAP_KM = 0.08; // 80 meters snapping to connect intersecting/close paths
+
+      function getNodeIndex(pt) {
+        for (let i = 0; i < nodes.length; i++) {
+          if (haversineKm(nodes[i], pt) <= SNAP_KM) return i;
+        }
+        nodes.push([pt[0], pt[1]]);
+        adj.push([]);
+        return nodes.length - 1;
+      }
+
+      allPaths.forEach(p => {
+        if (!p.coords || p.coords.length < 2) return;
+        for (let i = 0; i < p.coords.length - 1; i++) {
+          const u = getNodeIndex(p.coords[i]);
+          const v = getNodeIndex(p.coords[i + 1]);
+          if (u !== v) {
+            const w = haversineKm(nodes[u], nodes[v]);
+            adj[u].push({ to: v, w });
+            adj[v].push({ to: u, w });
+          }
+        }
+      });
+
+      if (nodes.length === 0) return null;
+
+      // Find nearest node to origin and destination
+      let startIdx = -1, startDist = Infinity;
+      let endIdx = -1, endDist = Infinity;
+      for (let i = 0; i < nodes.length; i++) {
+        const dO = haversineKm(origin, nodes[i]);
+        if (dO < startDist) { startDist = dO; startIdx = i; }
+        const dD = haversineKm(dest, nodes[i]);
+        if (dD < endDist) { endDist = dD; endIdx = i; }
+      }
+
+      // Only use drawn paths if both start and end are reasonably close (e.g. <= 2.5 km to nearest path node)
+      if (startIdx === -1 || endIdx === -1 || endDist > 2.5) return null;
+
+      // Dijkstra shortest path
+      const dist = new Array(nodes.length).fill(Infinity);
+      const prev = new Array(nodes.length).fill(-1);
+      const visited = new Array(nodes.length).fill(false);
+      dist[startIdx] = 0;
+
+      for (let iter = 0; iter < nodes.length; iter++) {
+        let u = -1, best = Infinity;
+        for (let i = 0; i < nodes.length; i++) {
+          if (!visited[i] && dist[i] < best) { best = dist[i]; u = i; }
+        }
+        if (u === -1 || u === endIdx) break;
+        visited[u] = true;
+        for (const edge of adj[u]) {
+          const nd = dist[u] + edge.w;
+          if (nd < dist[edge.to]) {
+            dist[edge.to] = nd;
+            prev[edge.to] = u;
+          }
+        }
+      }
+
+      if (dist[endIdx] === Infinity) return null;
+
+      const pathCoords = [];
+      let cur = endIdx;
+      while (cur !== -1) {
+        pathCoords.push(nodes[cur]);
+        cur = prev[cur];
+      }
+      pathCoords.reverse();
+
+      const fullCoords = [origin, ...pathCoords, dest];
+      let totalKm = 0;
+      for (let i = 0; i < fullCoords.length - 1; i++) {
+        totalKm += haversineKm(fullCoords[i], fullCoords[i + 1]);
+      }
+      return { coords: fullCoords, distKm: totalKm };
+    }
+
     async function routeToPad(padName) {
       const pm = getAllPlacemarks().find(p => p.name === padName);
       if (!pm) return;
@@ -785,6 +911,19 @@
         banner.style.display = 'block';
         info.textContent = 'جاري البحث عن أفضل طريق...';
 
+        // 1) First priority: use drawn paths from KML / user-added paths
+        const drawnRoute = findBestDrawnPath(origin, [pm.lat, pm.lon]);
+        if (drawnRoute && drawnRoute.coords.length >= 2) {
+          lastRouteCoords = drawnRoute.coords;
+          const distKm = drawnRoute.distKm.toFixed(2);
+          const mins = Math.max(1, Math.round((drawnRoute.distKm / 30) * 60)); // ~30 km/h field road speed
+          L.polyline(drawnRoute.coords, { color: '#10b981', weight: 6, opacity: 0.95 }).addTo(routeGroup);
+          map.fitBounds(L.latLngBounds(drawnRoute.coords), { padding: [50, 50] });
+          info.innerHTML = `✅ عبر المسارات المرسومة: <b>${distKm} كم</b> · الوقت التقريبي: <b>${mins} دقيقة</b>`;
+          return;
+        }
+
+        // 2) Fallback: OSRM driving route
         try {
           const url = `https://router.project-osrm.org/route/v1/driving/${origin[1]},${origin[0]};${pm.lon},${pm.lat}?overview=full&geometries=geojson`;
           const res = await fetch(url);
@@ -1044,6 +1183,85 @@
       closeModal('addWellModal');
       if (markerMap[currentTargetPad]) markerMap[currentTargetPad].openPopup();
       showToast(`تمت إضافة البئر ${name} إلى ${currentTargetPad}`);
+    }
+
+    
+    // ====== Export / Import Data (JSON Backup) ======
+    function exportData() {
+      const payload = {
+        app: 'CPF1 PADs WebApp',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        customData: customData
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const dateStr = new Date().toISOString().slice(0, 10);
+      a.download = `cpf1_pads_backup_${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('تم تصدير البيانات بنجاح');
+    }
+
+    function importData(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const imported = parsed.customData ? parsed.customData : parsed;
+          if (!imported || (typeof imported !== 'object')) {
+            throw new Error('Invalid format');
+          }
+          const mergeChoice = confirm('هل تريد دمج البيانات المستوردة مع البيانات الحالية؟\nاضغط "موافق" للدمج، أو "إلغاء" للاستبدال بالكامل.');
+          if (mergeChoice) {
+            // Merge pads
+            const existingNames = new Set((customData.pads || []).map(p => p.name));
+            (imported.pads || []).forEach(p => {
+              if (!existingNames.has(p.name)) customData.pads.push(p);
+            });
+            // Merge wells
+            if (imported.wells) {
+              for (const k in imported.wells) {
+                if (!customData.wells[k]) customData.wells[k] = [];
+                const wNames = new Set(customData.wells[k].map(w => w.name));
+                imported.wells[k].forEach(w => {
+                  if (!wNames.has(w.name)) customData.wells[k].push(w);
+                });
+              }
+            }
+            // Merge paths
+            const pNames = new Set((customData.paths || []).map(p => p.name));
+            (imported.paths || []).forEach(p => {
+              if (!pNames.has(p.name)) customData.paths.push(p);
+            });
+            // Merge edits
+            customData.edits = { ...(customData.edits || {}), ...(imported.edits || {}) };
+          } else {
+            customData = {
+              pads: imported.pads || [],
+              wells: imported.wells || {},
+              paths: imported.paths || [],
+              edits: imported.edits || {}
+            };
+          }
+          saveCustomData();
+          renderPaths();
+          renderMarkers();
+          renderList();
+          showToast('تم استيراد البيانات وتحديث الخريطة بنجاح');
+        } catch (err) {
+          showToast('ملف الاستيراد غير صالح، يرجى اختيار ملف JSON صحيح');
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
     }
 
     // Initial render
